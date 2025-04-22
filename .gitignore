@@ -18,14 +18,16 @@
 hs_err_pid*
 replay_pid*
 
+# Hidden files and directories
+.*
+
 # Build output
 out/
+/build/
 
-# IDE and OS files
-.idea/
-.vscode/
-.classpath
-.project
-.settings/
-.DS_Store
+# always include special git files
+!.gitattributes
+!.gitignore
 
+# include GitHub workflows 
+!.github
