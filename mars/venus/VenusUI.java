@@ -1008,6 +1008,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          editUndoAction.setEnabled(false);//updateUndoState(); // DPS 10 Jan 2008
          editRedoAction.setEnabled(false);//updateRedoState(); // DPS 10 Jan 2008
       }   
+
+       void setMenuStateStepping() {
+         runAssembleAction.setEnabled(false);
+         runGoAction.setEnabled(false);
+         runStepAction.setEnabled(false);
+         runBackstepAction.setEnabled(false);
+         runResetAction.setEnabled(false);
+      }
      /* Use this upon completion of execution
       */
        void setMenuStateTerminated() {
