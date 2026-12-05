@@ -55,6 +55,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// must obviously be smaller than the former.
       public static final int MAXIMUM_SCROLLED_CHARACTERS = Globals.maximumMessageCharacters;
       public static final int NUMBER_OF_CHARACTERS_TO_CUT = Globals.maximumMessageCharacters/10 ; // 10%
+      private final StringBuilder pendingRunOutput = new StringBuilder();
+      private boolean runOutputFlushPending = false;
    
    /**
      *  Constructor for the class, sets up two fresh tabbed text areas for program feedback.
@@ -301,10 +303,25 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// run under the event-processing thread no matter what.
    	// DPS, 23 Aug 2005.
        public void postRunMessage(String message) {
-         final String mess = message;
+         synchronized (pendingRunOutput) {
+            pendingRunOutput.append(message);
+            if (pendingRunOutput.length() > MAXIMUM_SCROLLED_CHARACTERS) {
+               pendingRunOutput.delete(0, pendingRunOutput.length() - MAXIMUM_SCROLLED_CHARACTERS);
+            }
+            if (runOutputFlushPending) {
+               return;
+            }
+            runOutputFlushPending = true;
+         }
          SwingUtilities.invokeLater(
                 new Runnable() { 
                    public void run() { 
+                     String mess;
+                     synchronized (pendingRunOutput) {
+                        mess = pendingRunOutput.toString();
+                        pendingRunOutput.setLength(0);
+                        runOutputFlushPending = false;
+                     }
                      setSelectedComponent(runTab);
                      run.append(mess);
                   // can do some crude cutting here.  If the document gets "very large", 
@@ -312,7 +329,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   // can be set reasonably high.
                      if (run.getDocument().getLength() > MAXIMUM_SCROLLED_CHARACTERS) {
                         try {
-                           run.getDocument().remove(0, NUMBER_OF_CHARACTERS_TO_CUT);
+                           run.getDocument().remove(0, Math.max(NUMBER_OF_CHARACTERS_TO_CUT,
+                              run.getDocument().getLength() - MAXIMUM_SCROLLED_CHARACTERS));
                         } 
                             catch (BadLocationException ble) { 
                            // only if NUMBER_OF_CHARACTERS_TO_CUT > MAXIMUM_SCROLLED_CHARACTERS
