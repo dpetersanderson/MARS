@@ -366,6 +366,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             for (int i=0; i<this.numOperands; i++)
                this.insertBinaryCode(this.operands[i], Instruction.operandMask[i], errors);
          }
+         this.machineStatement = this.machineStatement.replace('c', '0');
          this.binaryStatement = Binary.binaryStringToInt(this.machineStatement);
          return;
       } // buildMachineStatementFromBasicStatement(
