@@ -278,7 +278,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             this.myMaster = myMaster;
          }
       	 
-          public Component getListCellRendererComponent( JList<?> list, Object value, int index, 
+          public Component getListCellRendererComponent( JList list, Object value, int index, 
                                                       boolean isSelected, boolean cellHasFocus) { 
             super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus); 
             setToolTipText(value.toString());
