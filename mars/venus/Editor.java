@@ -68,8 +68,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       	// Directory from which MARS was launched. Guaranteed to have a value.
          defaultOpenDirectory = System.getProperty("user.dir");
          defaultSaveDirectory = System.getProperty("user.dir");
-         currentOpenDirectory = defaultOpenDirectory;
-         currentSaveDirectory = defaultSaveDirectory;
+        // Last saved values from settings.
+         setCurrentOpenDirectory(Globals.getSettings().getLastOpenDirectory());
+         setCurrentSaveDirectory(Globals.getSettings().getLastSaveDirectory());
       }
    	
     /**
@@ -102,8 +103,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	*/
    	
        void setCurrentOpenDirectory(String currentOpenDirectory) {
-         File file = new File(currentOpenDirectory);
-         if ( !file.exists() || !file.isDirectory() ) {
+         File file = (currentOpenDirectory != null) ? new File(currentOpenDirectory) : null;
+         if ( file == null || !file.exists() || !file.isDirectory() ) {
             this.currentOpenDirectory = defaultOpenDirectory;
          } 
          else {
@@ -134,8 +135,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	*/
    	
        void setCurrentSaveDirectory(String currentSaveDirectory) {
-         File file = new File(currentSaveDirectory);
-         if ( !file.exists() || !file.isDirectory() ) {
+         File file = (currentSaveDirectory != null) ? new File(currentSaveDirectory) : null;
+         if ( file == null || !file.exists() || !file.isDirectory() ) {
             this.currentSaveDirectory = defaultSaveDirectory;
          } 
          else {

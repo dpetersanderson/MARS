@@ -1,0 +1,67 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Compile
+        run: |
+          find . -name '*.class' -delete
+          find mars -name '*.java' > sources.txt
+          javac -nowarn -encoding UTF-8 Mars.java @sources.txt
+          rm sources.txt
+
+      - name: Package
+        run: >
+          jar cmf mainclass.txt Mars.jar PseudoOps.txt Config.properties
+          Syscall.properties Settings.properties MARSlicense.txt mainclass.txt
+          MipsXRayOpcode.xml registerDatapath.xml controlDatapath.xml
+          ALUcontrolDatapath.xml CreateMarsJar.bat Mars.java Mars.class
+          docs help images mars
+
+      - name: Smoke test
+        run: |
+          printf '.text\nli $v0, 1\nli $a0, 42\nsyscall\n' > smoke.asm
+          java -Djava.awt.headless=true -jar Mars.jar nc smoke.asm | grep -qx 42
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Mars
+          path: Mars.jar
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Mars
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "MARS $TAG" --generate-notes
+          gh release upload "$TAG" Mars.jar --clobber
