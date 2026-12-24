@@ -4,10 +4,36 @@
 <body>
 <center>
 <h3>MARS - Mips Assembly and Runtime Simulator</h3>
-<h4>Release 4.5</h4>
-<h4>August 2014</h4>
+<h4>Release 4.6</h4>
+<h4>December 2026</h4>
 <h4>MARS Release History</h4>
 </center>
+
+<p>Mars 4.6 was released in December 2026.  Enhancements and bug fixes include:
+<ul>
+<li>Added a Dark Mode setting (<tt>Settings -&gt; Dark Mode</tt>).
+</li>
+<li>Added the <tt>ClearScreen</tt> syscall (service 60) to clear the Run I/O console.
+</li>
+<li>Persisted the last used Open and Save directories across IDE restarts.
+</li>
+<li>Bug Fix: <tt>bgezal</tt> and <tt>bltzal</tt> now unconditionally store the return address in <tt>$ra</tt>,
+matching the MIPS32 specification.
+</li>
+<li>Bug Fix: Instructions with ignored code bits (<tt>syscall</tt>, <tt>teq</tt>, <tt>tne</tt>, <tt>tge</tt>,
+<tt>tgeu</tt>, <tt>tlt</tt>, <tt>tltu</tt>) now assemble to the correct machine code.
+</li>
+<li>Bug Fix: Stepping no longer runs ahead while waiting for input.
+</li>
+<li>Bug Fix: Fixed a GUI freeze when printing continuously in an infinite loop.
+</li>
+<li>Bug Fix: Fixed a macOS display issue and adjusted the Messages pane height ratio.
+</li>
+<li>Maintenance: Converted sources to UTF-8, modernized collections and deprecated Java APIs (requires Java 8+),
+fixed Javadoc errors, and added automated GitHub Actions builds for <tt>Mars.jar</tt>.
+</li>
+</ul>
+</p>
 
 <p>Mars 4.5 was released in August 2014.  Enhancements and bug fixes include:
 <ul>
