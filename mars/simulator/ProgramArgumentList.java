@@ -107,7 +107,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      *   elements are assumed to contain an argument.
      */	 
        public ProgramArgumentList(List<String> list, int startPosition) {
-         this(list.subList(startPosition, list.size()));
+         if (list == null || startPosition < 0 || list.size() < startPosition) {
+            programArgumentList = new ArrayList<>(0);
+         }
+         else {
+            programArgumentList = new ArrayList<>(list.subList(startPosition, list.size()));
+         }
       }
    
    	
