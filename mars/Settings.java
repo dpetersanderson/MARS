@@ -738,8 +738,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        }
 
     /**
-     * Name of the last open directory.
-     * @return String pathname of the last open directory, user's current working directory if none.
+     * Name of the last save directory.
+     * @return String pathname of the last save directory, user's current working directory if none.
      */
        public String getLastSaveDirectory() {
            return stringSettingsValues[LAST_SAVE_DIRECTORY];
@@ -1077,7 +1077,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @param newDirectoryPath path of last open directory
      */
        public void setLastOpenDirectory(String newDirectoryPath) {
-           setStringSetting(LAST_OPEN_DIRECTORY, newDirectoryPath);
+           if (newDirectoryPath != null) {
+               setStringSetting(LAST_OPEN_DIRECTORY, newDirectoryPath);
+           }
        }
 
     /**
@@ -1085,7 +1087,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @param newDirectoryPath path of last save directory
      */
        public void setLastSaveDirectory(String newDirectoryPath) {
-           setStringSetting(LAST_SAVE_DIRECTORY, newDirectoryPath);
+           if (newDirectoryPath != null) {
+               setStringSetting(LAST_SAVE_DIRECTORY, newDirectoryPath);
+           }
        }
 
    	/**

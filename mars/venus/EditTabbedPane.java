@@ -317,8 +317,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             FileStatus.setSaved(true);
             FileStatus.setEdited(false);
             FileStatus.set(FileStatus.NOT_EDITED);
-            editor.setCurrentSaveDirectory(theFile.getParent());
-            Globals.getSettings().setLastSaveDirectory(theFile.getParent());
             editPane.setPathname(theFile.getPath());
             editPane.setFileStatus(FileStatus.NOT_EDITED);
             updateTitlesAndMenuState(editPane);
@@ -387,9 +385,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                BufferedWriter outFileStream = new BufferedWriter(new FileWriter(theFile));          
                outFileStream.write(editPane.getSource(), 0, editPane.getSource().length());
                outFileStream.close();
-
-                editor.setCurrentSaveDirectory(theFile.getParent());
-                Globals.getSettings().setLastSaveDirectory(theFile.getParent());
+               editor.setCurrentSaveDirectory(theFile.getParent());
+               Globals.getSettings().setLastSaveDirectory(theFile.getParent());
             }
                 catch(java.io.IOException c) {
                   JOptionPane.showMessageDialog(null,"Save As operation could not be completed due to an error:\n"+c,
