@@ -5,7 +5,9 @@ MARS (official) MIPS Assembler and Runtime Simulator
 
  It is available for you to download as an executable JAR file.  Get it from the [Releases page](https://github.com/dpetersanderson/MARS/releases).
 
- We have relocated the MARS website to [https://dpetersanderson.github.io/](https://dpetersanderson.github.io/).  There are still a couple of display issues to work out but all website content is there.  This includes all documentation and the JAR download.  We are not experienced in github so if you know a way we can host the website in this MARS repository let us know.
+ Update: As of 24 December 2026 there is a new release, MARS 4.6, thanks to several generous Github contributors.
+
+ We have relocated the MARS website to [https://dpetersanderson.github.io/](https://dpetersanderson.github.io/).  There are still a couple of display issues to work out but all website content is there.  This includes all documentation and a JAR download.
 
  Documentation: [MARS help](https://dpetersanderson.github.io/Help/MarsHelpIntro.html), [list of supported syscalls](https://dpetersanderson.github.io/Help/SyscallHelp.html).
 
