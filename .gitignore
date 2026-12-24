@@ -18,5 +18,14 @@
 hs_err_pid*
 replay_pid*
 
-# Hidden files and directories
-.*
+# Build output
+out/
+
+# IDE and OS files
+.idea/
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+
