@@ -4,6 +4,7 @@
    import mars.simulator.*;
    import mars.mips.instructions.*;
    import java.util.*;
+   import java.util.concurrent.CopyOnWriteArrayList;
 	
 	/*
 Copyright (c) 2003-2009,  Pete Sanderson and Kenneth Vollmar
@@ -1133,18 +1134,17 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 *  @param obs  Observer to be removed
    	 */   		
        public void deleteObserver(Observer obs) {
-         Iterator<MemoryObservable> it = observables.iterator();
-         while (it.hasNext()) {
-            it.next().deleteObserver(obs);
-         }	
+         observables.removeIf(mo -> {
+            mo.deleteObserver(obs);
+            return mo.countObservers() == 0;
+         });
       }
    	
    	/**
    	 *  Remove all memory observers
    	 */
        public void deleteObservers() {
-         // just drop the collection
-         observables = getNewMemoryObserversCollection();
+         observables.clear();
       }
    	
    	/**
@@ -1169,7 +1169,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    		
    		
        private Collection<MemoryObservable> getNewMemoryObserversCollection() {
-         return new Vector<>();  // Vectors are thread-safe
+         return new CopyOnWriteArrayList<>();
       }
    		
        /////////////////////////////////////////////////////////////////////////
