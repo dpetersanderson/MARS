@@ -16,9 +16,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v6
+      - id: setup-java
+        uses: actions/setup-java@v6
+        continue-on-error: true
         with:
           distribution: temurin
+          java-version: '8'
+
+      - name: Fallback to Zulu JDK 8
+        if: steps.setup-java.outcome != 'success'
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
           java-version: '8'
 
       - name: Compile
