@@ -56,6 +56,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// tab, backspace, return, form feed.  The characters and their corresponding decimal codes:
       private static final String escapedCharacters = "'\"\\ntbrf0";
       private static final String[] escapedCharactersValues = {"39","34","92","10","9","8","13","12","0"};
+      // Decimal number up to and including the E of its exponent, e.g. "-1.2e"
+      private static final String E_NOTATION_PREFIX = "[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)[eE]";
    
    /**
     *  Simple constructor. Initializes empty error list.
@@ -332,7 +334,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       // Here's the REAL hack: recognizing signed exponent in E-notation floating point!
                   	 // (e.g. 1.2e-5) Add the + or - to the token and keep going.  DPS 17 Aug 2005
                      if (tokenPos > 0 && line.length >= linePos+2 && Character.isDigit(line[linePos+1]) &&
-                                                       (line[linePos-1]=='e' || line[linePos-1]=='E')) {
+                                                       (line[linePos-1]=='e' || line[linePos-1]=='E') &&
+                                                       new String(token, 0, tokenPos).matches(E_NOTATION_PREFIX)) {
                         token[tokenPos++] = c;
                         break;
                      }
