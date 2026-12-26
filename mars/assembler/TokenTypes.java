@@ -102,19 +102,24 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       {
       
          TokenTypes type = null;
+         char first = value.charAt(0);
 		 // If it starts with single quote ('), it is a mal-formed character literal
 		 // because a well-formed character literal was converted to string-ified 
 		 // integer before getting here...
-		   if (value.charAt(0) == '\'')
+		   if (first == '\'')
 			   return TokenTypes.ERROR;
 				
        // See if it is a comment
-         if (value.charAt(0) == '#')
+         if (first == '#')
             return TokenTypes.COMMENT;
+
+       // See if it is a quoted string
+         if (first == '"')
+            return TokenTypes.QUOTED_STRING;
            
        // See if it is one of the simple tokens 
          if (value.length() == 1) {
-            switch (value.charAt(0)) {
+            switch (first) {
                case '(' : 
                   return TokenTypes.LEFT_PAREN;
                case ')' : 
@@ -133,24 +138,31 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         	 return TokenTypes.MACRO_PARAMETER;
 			           
        // See if it is a register
-         Register reg = RegisterFile.getUserRegister(value);
-         if (reg != null) 
-            if (reg.getName().equals(value)) 
-               return TokenTypes.REGISTER_NAME;
-            else
-               return TokenTypes.REGISTER_NUMBER;
-      
-       // See if it is a floating point register
-       
-         reg = Coprocessor1.getRegister(value);
-         if (reg != null)
-            return TokenTypes.FP_REGISTER_NAME;
+         if (first == '$') {
+            Register reg = RegisterFile.getUserRegister(value);
+            if (reg != null) 
+               if (reg.getName().equals(value)) 
+                  return TokenTypes.REGISTER_NAME;
+               else
+                  return TokenTypes.REGISTER_NUMBER;
+         
+            // See if it is a floating point register
+            reg = Coprocessor1.getRegister(value);
+            if (reg != null)
+               return TokenTypes.FP_REGISTER_NAME;
+         }
+
+       // See if it is a directive
+         if (first == '.' && Directives.matchDirective(value) != null) {
+            return TokenTypes.DIRECTIVE;
+         }
        
        // See if it is an immediate (constant) integer value
        // Classify based on # bits needed to represent in binary
        // This is needed because most immediate operands limited to 16 bits
        // others limited to 5 bits unsigned (shift amounts) others 32 bits.
-         try {
+         if ((first >= '0' && first <= '9') || first == '+' || first == '-') {
+            try {
 
             int i = Binary.stringToInt(value);   // KENV 1/6/05
 				
@@ -205,34 +217,29 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             }			  
             return TokenTypes.INTEGER_32;  // default when no other type is applicable
          }
-             catch(NumberFormatException e)
+            catch(NumberFormatException e)
             {
             // NO ACTION -- exception suppressed
             }
+         }
       
        // See if it is a real (fixed or floating point) number.  Note that parseDouble()
        // accepts integer values but if it were an integer literal we wouldn't get this far.
-         try {
-            Double.parseDouble(value);
-            return TokenTypes.REAL_NUMBER;
-         }
-             catch (NumberFormatException e)
-            {
-            // NO ACTION -- exception suppressed
+         if ((first >= '0' && first <= '9') || first == '+' || first == '-' || first == '.'
+               || value.equals("NaN") || value.equals("Infinity")) {
+            try {
+               Double.parseDouble(value);
+               return TokenTypes.REAL_NUMBER;
             }
+                catch (NumberFormatException e)
+               {
+               // NO ACTION -- exception suppressed
+               }
+         }
       	 
        // See if it is an instruction operator
          if (Globals.instructionSet.matchOperator(value) != null)
             return TokenTypes.OPERATOR;
-           
-       // See if it is a directive
-         if (value.charAt(0) == '.' && Directives.matchDirective(value) != null) {
-            return TokenTypes.DIRECTIVE;
-         }
-       
-       // See if it is a quoted string
-         if (value.charAt(0) == '"')
-            return TokenTypes.QUOTED_STRING;
       
        // Test for identifier goes last because I have defined tokens for various 
        // MIPS constructs (such as operators and directives) that also could fit

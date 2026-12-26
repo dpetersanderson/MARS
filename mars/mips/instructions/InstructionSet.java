@@ -48,6 +48,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    {
       private List<Instruction> instructionList;
 	  private List<MatchMap> opcodeMatchMaps;
+      private Map<String, List<Instruction>> operatorMap;
       private SyscallLoader syscallLoader;
     /**
      * Creates a new InstructionSet object.
@@ -55,6 +56,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        public InstructionSet()
       {
          instructionList = new ArrayList<>();
+         operatorMap = new HashMap<>();
       
       }
     /**
@@ -3072,6 +3074,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          syscallLoader = new SyscallLoader();
          syscallLoader.loadSyscalls();
       	
+         Map<String, List<Instruction>> opMap = new HashMap<>();
+         for (Instruction inst : instructionList) {
+            String key = inst.getName().toLowerCase(Locale.ROOT);
+            opMap.computeIfAbsent(key, k -> new ArrayList<>()).add(inst);
+         }
+         this.operatorMap = opMap;
+
         // Initialization step.  Create token list for each instruction example.  This is
         // used by parser to determine user program correct syntax.
          for (Instruction inst: instructionList)
@@ -3190,18 +3199,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      */
        public List<Instruction> matchOperator(String name)
       {
-         List<Instruction> matchingInstructions = null;
-        // Linear search for now....
-         for (Instruction instruction: instructionList)
-         {
-            if (instruction.getName().equalsIgnoreCase(name))
-            {
-               if (matchingInstructions == null) 
-                  matchingInstructions = new ArrayList<>();
-               matchingInstructions.add(instruction);
-            }
+         if (name == null) {
+            return null;
          }
-         return matchingInstructions;
+         List<Instruction> matches = operatorMap.get(name.toLowerCase(Locale.ROOT));
+         return (matches == null) ? null : new ArrayList<>(matches);
       }
    
    
