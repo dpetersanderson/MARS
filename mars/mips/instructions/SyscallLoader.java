@@ -50,6 +50,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private static final String CLASS_EXTENSION = "class";
       
       private List<Syscall> syscallList;
+      private Map<Integer, Syscall> syscallMap;
    	
    /*
       *  Dynamically loads Syscalls into an ArrayList.  This method is adapted from
@@ -59,6 +60,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       */
        void loadSyscalls() {
          syscallList = new ArrayList<>();
+         syscallMap = new HashMap<>();
          // grab all class files in the same directory as Syscall
          List<String> candidates = FilenameFinder.getFilenameList(this.getClass( ).getClassLoader(),
                                               SYSCALLS_DIRECTORY_PATH, CLASS_EXTENSION);
@@ -82,6 +84,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   Syscall syscall = (Syscall) clas.newInstance();
                   if (findSyscall(syscall.getNumber()) == null) {
                      syscallList.add(syscall);
+                     syscallMap.put(syscall.getNumber(), syscall);
                   } 
                   else {
                      throw new Exception("Duplicate service number: "+syscall.getNumber()+
@@ -96,6 +99,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             }
          }
          syscallList = processSyscallNumberOverrides(syscallList);
+         syscallMap.clear();
+         for (Syscall syscall : syscallList) {
+            syscallMap.put(syscall.getNumber(), syscall);
+         }
          return;
       }
          
@@ -148,16 +155,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 * Returns null if no associated object found.
    	 */
        Syscall findSyscall(int number) {
-         // linear search is OK since number of syscalls is small.
-         Syscall match = null;
-         if (syscallList==null) {
+         if (syscallMap == null) {
             loadSyscalls();
          }
-         for (Syscall service: syscallList) {
-            if (service.getNumber() == number) {
-               match = service;
-            }
-         }
-         return match;
+         return syscallMap.get(number);
       }
    }
