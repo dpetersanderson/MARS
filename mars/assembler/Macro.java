@@ -156,32 +156,34 @@ public class Macro {
    public String getSubstitutedLine(int line, TokenList args, long counter, ErrorList errors) {
       TokenList tokens = program.getTokenList().get(line - 1);
       String s = program.getSourceLine(line);
-   
-      for (int i = tokens.size() - 1; i >= 0; i--) {
+      HashMap<String, String> substitutions = new HashMap<>();
+
+      for (int i = 0; i < tokens.size(); i++) {
          Token token = tokens.get(i);
-         if (tokenIsMacroParameter(token.getValue(), true)) {
+         String value = token.getValue();
+         if (tokenIsMacroParameter(value, true)) {
             int repl = -1;
             for (int j = 0; j < this.args.size(); j++) {
-               if (this.args.get(j).equals(token.getValue())) {
+               if (this.args.get(j).equals(value)) {
                   repl = j;
                   break;
                }
             }
-            String substitute = token.getValue();
-            if (repl != -1)
-               substitute = args.get(repl + 1).toString();
-            else {
+            if (repl != -1) {
+               substitutions.put(value, args.get(repl + 1).toString());
+            } else {
                errors.add(new ErrorMessage(program, token.getSourceLine(),
                   token.getStartPos(), "Unknown macro parameter"));
-            } 
-            s = replaceToken(s, token, substitute);
-         } 
-         else if (tokenIsMacroLabel(token.getValue())){
-            String substitute = token.getValue()+"_M"+counter;
-            s=replaceToken(s, token, substitute); 
+            }
+         }
+         else if (tokenIsMacroLabel(value)) {
+            substitutions.put(value, value + "_M" + counter);
          }
       }
-      return s;
+      if (substitutions.isEmpty()) {
+         return s;
+      }
+      return replaceTokens(s, substitutions);
    }
 
 
@@ -194,23 +196,52 @@ public class Macro {
       return (Collections.binarySearch(labels, value)>=0);
    }
 
-/**
- * replaces token <code>tokenToBeReplaced</code> which is occured in <code>source</code> with <code>substitute</code>.
- * @param source
- * @param tokenToBeReplaced
- * @param substitute
- * @return 
- */
-// Initially the position of the substitute was based on token position but that proved problematic
-// in that the source string does not always match the token list from which the token comes. The
-// token list has already had .eqv equivalences applied whereas the source may not.  This is because
-// the source comes from a macro definition?  That has proven to be a tough question to answer. 
-// DPS 12-feb-2013
-   private String replaceToken(String source, Token tokenToBeReplaced, String substitute) {
-      String stringToBeReplaced = tokenToBeReplaced.getValue();
-      int pos = source.indexOf(stringToBeReplaced);
-      return (pos < 0) ? source : source.substring(0, pos) + substitute + source.substring(pos+stringToBeReplaced.length());
-   }  
+   private String replaceTokens(String source, Map<String, String> substitutions) {
+      StringBuilder result = new StringBuilder(source.length());
+      int len = source.length();
+      int i = 0;
+      while (i < len) {
+         char c = source.charAt(i);
+         if (c == '#') {
+            result.append(source, i, len);
+            break;
+         }
+         if (c == '"' || c == '\'') {
+            int start = i++;
+            boolean escaped = false;
+            while (i < len) {
+               char ch = source.charAt(i++);
+               if (escaped) {
+                  escaped = false;
+               } else if (ch == '\\') {
+                  escaped = true;
+               } else if (ch == c) {
+                  break;
+               }
+            }
+            result.append(source, start, i);
+            continue;
+         }
+         if (isTokenDelimiter(c)) {
+            result.append(c);
+            i++;
+            continue;
+         }
+         int start = i;
+         while (i < len && !isTokenDelimiter(source.charAt(i))) {
+            i++;
+         }
+         String word = source.substring(start, i);
+         String substitute = substitutions.get(word);
+         result.append(substitute != null ? substitute : word);
+      }
+      return result.toString();
+   }
+
+   private static boolean isTokenDelimiter(char c) {
+      return c == ' ' || c == '\t' || c == ',' || c == ':' || c == '(' || c == ')'
+          || c == '+' || c == '-' || c == '#' || c == '"' || c == '\'' || c == '\r' || c == '\n';
+   }
 	
 /**
  * returns whether <code>tokenValue</code> is macro parameter or not
