@@ -318,10 +318,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             
             // Oct. 9 2005 Ken Vollmar  Force the write statement to write exactly
             // the number of bytes requested, even though those bytes include many ZERO values.
-            for (int ii = 0; ii < lengthRequested; ii++)
-            {
-               outputStream.write(myBuffer[ii]); 
-            }
+            outputStream.write(myBuffer, 0, lengthRequested);
             outputStream.flush();// DPS 7-Jan-2013
          } 
              catch (IOException e)

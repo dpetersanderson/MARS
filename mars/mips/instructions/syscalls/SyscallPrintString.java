@@ -50,20 +50,26 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    */
        public void simulate(ProgramStatement statement) throws ProcessingException {
          int byteAddress = RegisterFile.getValue(4);
-         char ch = 0;
+         StringBuilder sb = new StringBuilder();
          try
          {
-            ch = (char) Globals.memory.getByte(byteAddress);
+            char ch = (char) Globals.memory.getByte(byteAddress);
                               // won't stop until NULL byte reached!
             while (ch != 0)
             {
-               SystemIO.printString(Character.toString(ch));
+               sb.append(ch);
                byteAddress++;
                ch = (char) Globals.memory.getByte(byteAddress);
+            }
+            if (sb.length() > 0) {
+               SystemIO.printString(sb.toString());
             }
          } 
              catch (AddressErrorException e)
             {
+               if (sb.length() > 0) {
+                  SystemIO.printString(sb.toString());
+               }
                throw new ProcessingException(statement, e);
             }
       }
