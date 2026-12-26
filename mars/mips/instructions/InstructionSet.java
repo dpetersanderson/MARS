@@ -710,7 +710,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         int address = RegisterFile.getValue(operands[2]) + operands[1];
                         int result = RegisterFile.getValue(operands[0]);
-                        for (int i=0; i<=address % Globals.memory.WORD_LENGTH_BYTES; i++) {
+                        for (int i=0; i<=(address & 3); i++) {
                            result = Binary.setByte(result,3-i,Globals.memory.getByte(address-i));
                         }
                         RegisterFile.updateRegister(operands[0], result);
@@ -735,7 +735,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         int address = RegisterFile.getValue(operands[2]) + operands[1];
                         int result = RegisterFile.getValue(operands[0]);
-                        for (int i=0; i<=3-(address % Globals.memory.WORD_LENGTH_BYTES); i++) {
+                        for (int i=0; i<=3-(address & 3); i++) {
                            result = Binary.setByte(result,i,Globals.memory.getByte(address+i));
                         }
                         RegisterFile.updateRegister(operands[0], result);
@@ -807,7 +807,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         int address = RegisterFile.getValue(operands[2]) + operands[1];
                         int source = RegisterFile.getValue(operands[0]);
-                        for (int i=0; i<=address % Globals.memory.WORD_LENGTH_BYTES; i++) {
+                        for (int i=0; i<=(address & 3); i++) {
                            Globals.memory.setByte(address-i,Binary.getByte(source,3-i));
                         }
                      } 
@@ -831,7 +831,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         int address = RegisterFile.getValue(operands[2]) + operands[1];
                         int source = RegisterFile.getValue(operands[0]);
-                        for (int i=0; i<=3-(address % Globals.memory.WORD_LENGTH_BYTES); i++) {
+                        for (int i=0; i<=3-(address & 3); i++) {
                            Globals.memory.setByte(address+i,Binary.getByte(source,i));
                         }
                      } 
