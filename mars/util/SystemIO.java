@@ -440,6 +440,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             } 
                 catch (FileNotFoundException e)
                {
+                  FileIOData.close(fdToUse);
                   fileErrorString = new String(
                         "File " + filename + " not found, open for input.");
                   retValue = -1;
@@ -455,6 +456,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             } 
                 catch (FileNotFoundException e)
                {
+                  FileIOData.close(fdToUse);
                   fileErrorString = new String(
                         "File " + filename + " not found, open for output.");
                   retValue = -1;
@@ -574,7 +576,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         // Determine whether a given fd is already in use with the given flag.
           private static boolean fdInUse(int fd, int flag)
          {
-            if (fd < 0 || fd >= SYSCALL_MAXFILES)
+            if (fd < 0 || fd >= SYSCALL_MAXFILES || streams[fd] == null)
             {
                return false;
             } 
@@ -642,7 +644,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                return -1;
             }
          
-            while (fileNames[i] != null && i < SYSCALL_MAXFILES)
+            while (i < SYSCALL_MAXFILES && fileNames[i] != null)
             {
                i++;
             } // Attempt to find available file descriptor
