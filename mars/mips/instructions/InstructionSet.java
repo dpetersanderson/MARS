@@ -658,7 +658,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         RegisterFile.updateRegister(operands[0],
                             Globals.memory.getWord(
-                            RegisterFile.getValue(operands[2]) + operands[1]));
+                            RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16)));
                      } 
                          catch (AddressErrorException e)
                         {
@@ -688,7 +688,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         RegisterFile.updateRegister(operands[0],
                             Globals.memory.getWord(
-                            RegisterFile.getValue(operands[2]) + operands[1]));
+                            RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16)));
                      } 
                          catch (AddressErrorException e)
                         {
@@ -708,7 +708,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      int[] operands = statement.getOperands();
                      try
                      {
-                        int address = RegisterFile.getValue(operands[2]) + operands[1];
+                        int address = RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16);
                         int result = RegisterFile.getValue(operands[0]);
                         for (int i=0; i<=(address & 3); i++) {
                            result = Binary.setByte(result,3-i,Globals.memory.getByte(address-i));
@@ -733,7 +733,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      int[] operands = statement.getOperands();
                      try
                      {
-                        int address = RegisterFile.getValue(operands[2]) + operands[1];
+                        int address = RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16);
                         int result = RegisterFile.getValue(operands[0]);
                         for (int i=0; i<=3-(address & 3); i++) {
                            result = Binary.setByte(result,i,Globals.memory.getByte(address+i));
@@ -759,7 +759,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      try
                      {
                         Globals.memory.setWord(
-                            RegisterFile.getValue(operands[2]) + operands[1],
+                            RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16),
                             RegisterFile.getValue(operands[0]));
                      } 
                          catch (AddressErrorException e)
@@ -783,7 +783,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      try
                      {
                         Globals.memory.setWord(
-                            RegisterFile.getValue(operands[2]) + operands[1],
+                            RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16),
                             RegisterFile.getValue(operands[0]));
                      } 
                          catch (AddressErrorException e)
@@ -805,7 +805,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      int[] operands = statement.getOperands();
                      try
                      {
-                        int address = RegisterFile.getValue(operands[2]) + operands[1];
+                        int address = RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16);
                         int source = RegisterFile.getValue(operands[0]);
                         for (int i=0; i<=(address & 3); i++) {
                            Globals.memory.setByte(address-i,Binary.getByte(source,3-i));
@@ -829,7 +829,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      int[] operands = statement.getOperands();
                      try
                      {
-                        int address = RegisterFile.getValue(operands[2]) + operands[1];
+                        int address = RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16);
                         int source = RegisterFile.getValue(operands[0]);
                         for (int i=0; i<=3-(address & 3); i++) {
                            Globals.memory.setByte(address+i,Binary.getByte(source,i));
@@ -2733,7 +2733,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         Coprocessor1.updateRegister(operands[0],
                             Globals.memory.getWord(
-                            RegisterFile.getValue(operands[2]) + operands[1]));
+                            RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16)));
                      } 
                          catch (AddressErrorException e)
                         {
@@ -2754,21 +2754,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (operands[0]%2==1) {
                         throw new ProcessingException(statement, "first register must be even-numbered");
                      }
+                     int address = RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16);
                   	// IF statement added by DPS 13-July-2011.
-                     if (!Globals.memory.doublewordAligned(RegisterFile.getValue(operands[2]) + operands[1])) {
+                     if (!Globals.memory.doublewordAligned(address)) {
                         throw new ProcessingException(statement,
                            new AddressErrorException("address not aligned on doubleword boundary ",
-                           Exceptions.ADDRESS_EXCEPTION_LOAD, RegisterFile.getValue(operands[2]) + operands[1]));
+                           Exceptions.ADDRESS_EXCEPTION_LOAD, address));
                      }
                                     
                      try
                      {
                         Coprocessor1.updateRegister(operands[0],
-                            Globals.memory.getWord(
-                            RegisterFile.getValue(operands[2]) + operands[1]));
+                            Globals.memory.getWord(address));
                         Coprocessor1.updateRegister(operands[0]+1,
-                            Globals.memory.getWord(
-                            RegisterFile.getValue(operands[2]) + operands[1] + 4));
+                            Globals.memory.getWord(address + 4));
                      } 
                          catch (AddressErrorException e)
                         {
@@ -2789,7 +2788,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      try
                      {
                         Globals.memory.setWord(
-                            RegisterFile.getValue(operands[2]) + operands[1],
+                            RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16),
                             Coprocessor1.getValue(operands[0]));
                      } 
                          catch (AddressErrorException e)
@@ -2811,19 +2810,18 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (operands[0]%2==1) {
                         throw new ProcessingException(statement, "first register must be even-numbered");
                      }
+                     int address = RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16);
                   	// IF statement added by DPS 13-July-2011.
-                     if (!Globals.memory.doublewordAligned(RegisterFile.getValue(operands[2]) + operands[1])) {
+                     if (!Globals.memory.doublewordAligned(address)) {
                         throw new ProcessingException(statement,
                            new AddressErrorException("address not aligned on doubleword boundary ",
-                           Exceptions.ADDRESS_EXCEPTION_STORE, RegisterFile.getValue(operands[2]) + operands[1]));
+                           Exceptions.ADDRESS_EXCEPTION_STORE, address));
                      }
                      try
                      {
-                        Globals.memory.setWord(
-                            RegisterFile.getValue(operands[2]) + operands[1],
+                        Globals.memory.setWord(address,
                             Coprocessor1.getValue(operands[0]));
-                        Globals.memory.setWord(
-                            RegisterFile.getValue(operands[2]) + operands[1] + 4,
+                        Globals.memory.setWord(address + 4,
                             Coprocessor1.getValue(operands[0]+1));
                      } 
                          catch (AddressErrorException e)

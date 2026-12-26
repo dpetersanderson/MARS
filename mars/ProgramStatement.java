@@ -130,7 +130,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   int k0 = 31 - fmt.lastIndexOf(code);
                   int k1 = 31 - j;
                   int opand = (binaryStatement >> k0) & ((1 << (k1 - k0 + 1)) - 1);
-                  if (instrFormat.equals(BasicInstructionFormat.I_BRANCH_FORMAT) && numOps == 2) {
+                  if (instrFormat.equals(BasicInstructionFormat.I_BRANCH_FORMAT) && k0 == 0 && k1 == 15) {
                      opand = opand << 16 >> 16;
                   } 
                   else if (instrFormat.equals(BasicInstructionFormat.J_FORMAT) && numOps == 0) {
