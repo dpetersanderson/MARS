@@ -1256,8 +1256,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                    public void simulate(ProgramStatement statement) throws ProcessingException
                   {
                      int[] operands = statement.getOperands();
+                     int target = RegisterFile.getValue(operands[1]);
                      processReturnAddress(operands[0]);//RegisterFile.updateRegister(operands[0], RegisterFile.getProgramCounter());
-                     processJump(RegisterFile.getValue(operands[1]));
+                     processJump(target);
                   }
                }));
          instructionList.add(
@@ -1270,8 +1271,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                    public void simulate(ProgramStatement statement) throws ProcessingException
                   {
                      int[] operands = statement.getOperands();
+                     int target = RegisterFile.getValue(operands[0]);
                      processReturnAddress(31);//RegisterFile.updateRegister(31, RegisterFile.getProgramCounter()); 
-                     processJump(RegisterFile.getValue(operands[0]));
+                     processJump(target);
                   }
                }));
          instructionList.add(
