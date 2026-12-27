@@ -980,11 +980,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     */
        public static int alignToWordBoundary(int address) {
          if (!wordAligned(address)) {
-            if (address > 0)
-               address += (4-(address % WORD_LENGTH_BYTES));
-            else
-               address -= (4-(address % WORD_LENGTH_BYTES));
-         }  
+            address += (WORD_LENGTH_BYTES - (address & (WORD_LENGTH_BYTES - 1)));
+         }
          return address;
       }
    
