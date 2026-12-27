@@ -293,6 +293,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    // Once the latter is performed, the display mode changes to random
    // access, which has repercussions for the implementation of character display.
       private void displayCharacter(int intWithCharacterToDisplay) {
+         if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> displayCharacter(intWithCharacterToDisplay));
+            return;
+         }
          char characterToDisplay = (char) (intWithCharacterToDisplay & 0x000000FF);
          if (characterToDisplay == CLEAR_SCREEN) {
             initializeDisplay(displayRandomAccessMode);
@@ -701,7 +705,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 /////////////////////////////////////////////////////////////////////////////////////////////////////
        // This one does the work: update the MMIO Control and optionally the Data register as well
    	 // NOTE: last argument TRUE means update only the MMIO Control register; FALSE means update both Control and Data.
-      private synchronized void updateMMIOControlAndData(int controlAddr, int controlValue, int dataAddr, int dataValue, boolean controlOnly) {
+      private void updateMMIOControlAndData(int controlAddr, int controlValue, int dataAddr, int dataValue, boolean controlOnly) {
          if (!this.isBeingUsedAsAMarsTool || (this.isBeingUsedAsAMarsTool && connectButton.isConnected())) {
             synchronized (Globals.memoryAndRegistersLock) {
                try {
@@ -717,8 +721,17 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          	// but that code was not written for event-driven update (e.g. Observer) --
          	// it was written to poll the memory cells for their values.  So we force it to do so.
          
-            if (Globals.getGui() != null && Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getCodeHighlighting() ) {
-               Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
+            if (Globals.getGui() != null) {
+               Runnable updateTask = () -> {
+                  if (Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getCodeHighlighting()) {
+                     Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
+                  }
+               };
+               if (SwingUtilities.isEventDispatchThread()) {
+                  updateTask.run();
+               } else {
+                  SwingUtilities.invokeLater(updateTask);
+               }
             }
          }
       }

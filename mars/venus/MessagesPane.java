@@ -367,12 +367,25 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 *  @return User input.
    	 */
        public String getInputString(String prompt) {
-         String input;
-         JOptionPane pane = new JOptionPane(prompt,JOptionPane.QUESTION_MESSAGE,JOptionPane.DEFAULT_OPTION); 
-         pane.setWantsInput(true);
-         JDialog dialog = pane.createDialog(Globals.getGui(), "MIPS Keyboard Input"); 
-         dialog.setVisible(true); 
-         input = (String) pane.getInputValue();
+         final String[] result = new String[] { "" };
+         Runnable showDialog = () -> {
+            JOptionPane pane = new JOptionPane(prompt,JOptionPane.QUESTION_MESSAGE,JOptionPane.DEFAULT_OPTION); 
+            pane.setWantsInput(true);
+            JDialog dialog = pane.createDialog(Globals.getGui(), "MIPS Keyboard Input"); 
+            dialog.setVisible(true); 
+            Object value = pane.getInputValue();
+            result[0] = (value instanceof String) ? (String) value : "";
+         };
+         if (SwingUtilities.isEventDispatchThread()) {
+            showDialog.run();
+         } else {
+            try {
+               SwingUtilities.invokeAndWait(showDialog);
+            } catch (Exception e) {
+               result[0] = "";
+            }
+         }
+         String input = result[0];
          this.postRunMessage(Globals.userInputAlert+input+"\n");
          return input;
       }
