@@ -425,11 +425,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @throws AddressErrorException If address is not on word boundary.
     **/
        public int setRawWord(int address, int value) throws AddressErrorException {
-         int relative, oldValue=0;
-         if (address % WORD_LENGTH_BYTES != 0) {
+         if ((address & 3) != 0) {
             throw new AddressErrorException("store address not aligned on word boundary ",
                Exceptions.ADDRESS_EXCEPTION_STORE, address);
          }
+         int oldValue = setRawWordInternal(address, value);
+         if (Globals.getSettings().getBackSteppingEnabled()) {
+            Globals.program.getBackStepper().addMemoryRestoreRawWord(address,oldValue);
+         }
+         return oldValue;
+      }
+
+       private int setRawWordInternal(int address, int value) throws AddressErrorException {
+         int relative, oldValue=0;
          if (inDataSegment(address)) {
            // in data segment
             relative = (address - dataSegmentBaseAddress) >> 2; // convert byte address to words
@@ -479,9 +487,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                Exceptions.ADDRESS_EXCEPTION_STORE,	address);
          }
          notifyAnyObservers(AccessNotice.WRITE, address, WORD_LENGTH_BYTES, value);
-         if (Globals.getSettings().getBackSteppingEnabled()) {
-            Globals.program.getBackStepper().addMemoryRestoreRawWord(address,oldValue);
-         }
          return oldValue;
       }
    	
@@ -496,14 +501,17 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @throws AddressErrorException If address is not on word boundary.
     **/
        public int setWord(int address, int value) throws AddressErrorException {
-         if (address % WORD_LENGTH_BYTES != 0) {
+         if ((address & 3) != 0) {
             throw new AddressErrorException(
                "store address not aligned on word boundary ",
                Exceptions.ADDRESS_EXCEPTION_STORE,address);
          }
-         return (Globals.getSettings().getBackSteppingEnabled())
-            ? Globals.program.getBackStepper().addMemoryRestoreWord(address,set(address, value, WORD_LENGTH_BYTES))
+         int oldValue = (byteOrder == LITTLE_ENDIAN)
+            ? setRawWordInternal(address, value)
             : set(address, value, WORD_LENGTH_BYTES);
+         return (Globals.getSettings().getBackSteppingEnabled())
+            ? Globals.program.getBackStepper().addMemoryRestoreWord(address, oldValue)
+            : oldValue;
       }
    
    
@@ -675,12 +683,16 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     // Doing so would be detrimental to simulation runtime performance, so
     // I decided to keep the duplicate logic.
        public int getRawWord(int address) throws AddressErrorException {
-         int value = 0;
-         int relative;
-         if (address % WORD_LENGTH_BYTES != 0) {
+         if ((address & 3) != 0) {
             throw new AddressErrorException("address for fetch not aligned on word boundary",
                Exceptions.ADDRESS_EXCEPTION_LOAD, address);
          }
+         return getRawWordInternal(address, true);
+      }
+
+       private int getRawWordInternal(int address, boolean notify) throws AddressErrorException {
+         int value = 0;
+         int relative;
          if (inDataSegment(address)) {
            // in data segment
             relative = (address - dataSegmentBaseAddress) >> 2; // convert byte address to words
@@ -725,7 +737,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             throw new AddressErrorException("address out of range ", 
                Exceptions.ADDRESS_EXCEPTION_LOAD, address);
          }
-         notifyAnyObservers(AccessNotice.READ, address, Memory.WORD_LENGTH_BYTES,value);
+         if (notify) notifyAnyObservers(AccessNotice.READ, address, Memory.WORD_LENGTH_BYTES, value);
          return value;
       } 
    
@@ -822,11 +834,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @throws AddressErrorException If address is not on word boundary.
     **/
        public int getWord(int address) throws AddressErrorException {
-         if (address % WORD_LENGTH_BYTES != 0) {
+         if ((address & 3) != 0) {
             throw new AddressErrorException("fetch address not aligned on word boundary ",
                Exceptions.ADDRESS_EXCEPTION_LOAD, address);
          }
-         return get(address, WORD_LENGTH_BYTES, true);
+         return (byteOrder == LITTLE_ENDIAN)
+            ? getRawWordInternal(address, true)
+            : get(address, WORD_LENGTH_BYTES, true);
       }   
    
     ///////////////////////////////////////////////////////////////////////////////////////
@@ -840,11 +854,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @throws AddressErrorException If address is not on word boundary.
     **/
        public int getWordNoNotify(int address) throws AddressErrorException {
-         if (address % WORD_LENGTH_BYTES != 0) {
+         if ((address & 3) != 0) {
             throw new AddressErrorException("fetch address not aligned on word boundary ",
                Exceptions.ADDRESS_EXCEPTION_LOAD, address);
          }
-         return get(address, WORD_LENGTH_BYTES, false);
+         return (byteOrder == LITTLE_ENDIAN)
+            ? getRawWordInternal(address, false)
+            : get(address, WORD_LENGTH_BYTES, false);
       } 
    
    
@@ -1315,8 +1331,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          
        private synchronized int storeWordInTable(int[][] blockTable, int relative, int value) {
          int  block, offset, oldValue;
-         block = relative / BLOCK_LENGTH_WORDS;
-         offset = relative % BLOCK_LENGTH_WORDS; 
+         block = relative >> 10;
+         offset = relative & (BLOCK_LENGTH_WORDS - 1); 
          if (blockTable[block] == null) {
                // First time writing to this block, so allocate the space.
             blockTable[block] = new int[BLOCK_LENGTH_WORDS];
@@ -1337,8 +1353,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        private synchronized int fetchWordFromTable(int[][] blockTable, int relative) {
          int value = 0;
          int block, offset;
-         block = relative / BLOCK_LENGTH_WORDS;
-         offset = relative % BLOCK_LENGTH_WORDS; 
+         block = relative >> 10;
+         offset = relative & (BLOCK_LENGTH_WORDS - 1); 
          if (blockTable[block] == null) {
                    // first reference to an address in this block.  Assume initialized to 0.
             value = 0;
@@ -1364,8 +1380,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        private synchronized Integer fetchWordOrNullFromTable(int[][] blockTable, int relative) {
          int value = 0;
          int block, offset;
-         block = relative / BLOCK_LENGTH_WORDS;
-         offset = relative % BLOCK_LENGTH_WORDS; 
+         block = relative >> 10;
+         offset = relative & (BLOCK_LENGTH_WORDS - 1); 
          if (blockTable[block] == null) {
                        // first reference to an address in this block.  Assume initialized to 0.
             return null;
