@@ -39,7 +39,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     public class SymbolTable {
       private static String startLabel = "main";
       private String filename;
-      private List<Symbol> table;
+      private Map<String, Symbol> table;
    	// Note -1 is legal 32 bit address (0xFFFFFFFF) but it is the high address in 
    	// kernel address space so highly unlikely that any symbol will have this as 
    	// its associated address!
@@ -52,7 +52,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 */
        public SymbolTable(String filename) {
          this.filename = filename;
-         this.table = new ArrayList<>();
+         this.table = new LinkedHashMap<>();
       }    
    	/**
    	  *  Adds a Symbol object into the array of Symbols.
@@ -64,12 +64,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        public void addSymbol(Token token, int address, boolean b, ErrorList errors) {
          String label = token.getValue();
-         if (getSymbol(label) != null) {
+         if (table.containsKey(label)) {
             errors.add(new ErrorMessage(token.getSourceMIPSprogram(), token.getSourceLine(),token.getStartPos(),"label \""+label+"\" already defined"));
          } 
          else {
             Symbol s= new Symbol(label, address, b);
-            table.add(s);
+            table.put(label, s);
             if (Globals.debug) System.out.println("The symbol " + label + " with address " + address + " has been added to the "+this.filename+" symbol table.");
          }
       }
@@ -84,14 +84,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        public void removeSymbol(Token token) {
          String label = token.getValue();
-         ListIterator<Symbol> iterator = table.listIterator();
-         while (iterator.hasNext()) {
-            Symbol symbol = iterator.next(); 
-            if (symbol.getName().equals(label)){
-               iterator.remove();
-               if (Globals.debug) System.out.println("The symbol " + label + " has been removed from the "+this.filename+" symbol table.");
-               break;
-            }
+         if (table.remove(label) != null) {
+            if (Globals.debug) System.out.println("The symbol " + label + " has been removed from the "+this.filename+" symbol table.");
          }
          return; 
       }
@@ -103,12 +97,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  *   @return The memory address of the label given, or NOT_FOUND if not found in symbol table.
    	  **/
        public int getAddress(String s){
-         for (Symbol sym: table) {
-            if (sym.getName().equals(s)){
-               return sym.getAddress();
-            }
-         }
-         return NOT_FOUND;
+         Symbol sym = table.get(s);
+         return (sym != null) ? sym.getAddress() : NOT_FOUND;
       }
       
    	/**
@@ -131,12 +121,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        **/
        
        public Symbol getSymbol(String s){
-         for (Symbol sym: table) {
-            if (sym.getName().equals(s)){
-               return sym;
-            }
-         }
-         return null;
+         return table.get(s);
       }
    
       /**
@@ -153,7 +138,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
              catch (NumberFormatException e) {
                return null;
             }
-         for (Symbol sym: table) {
+         for (Symbol sym: table.values()) {
             if (sym.getAddress() == address){
                return sym;
             }
@@ -181,7 +166,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       
        public List<Symbol> getDataSymbols(){
          List<Symbol> list= new ArrayList<>();
-         for (Symbol s: table) {
+         for (Symbol s: table.values()) {
             if (s.getType() == Symbol.DATA_SYMBOL) {
                list.add(s);
             }
@@ -197,7 +182,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       
        public List<Symbol> getTextSymbols(){
          List<Symbol> list= new ArrayList<>();
-         for (Symbol s: table) {
+         for (Symbol s: table.values()) {
             if (s.getType() == Symbol.TEXT_SYMBOL) {
                list.add(s);
             }	
@@ -211,7 +196,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  **/
       
        public List<Symbol> getAllSymbols(){
-         return new ArrayList<>(table);
+         return new ArrayList<>(table.values());
       }	
    
    	 /**
@@ -228,7 +213,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    		**/
    	 
        public void clear(){
-         table= new ArrayList<>();
+         table= new LinkedHashMap<>();
       }
    	
    /**
@@ -241,12 +226,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     */
    
        public void fixSymbolTableAddress(int originalAddress, int replacementAddress) {
-         Symbol label = getSymbolGivenAddress(Integer.toString(originalAddress));
-         while (label != null) {
-            label.setAddress(replacementAddress);
-            label = getSymbolGivenAddress(Integer.toString(originalAddress));
+         if (originalAddress == replacementAddress) {
+            return;
          }
-         return;
+         for (Symbol sym : table.values()) {
+            if (sym.getAddress() == originalAddress) {
+               sym.setAddress(replacementAddress);
+            }
+         }
       }
    
      /**
