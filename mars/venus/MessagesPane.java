@@ -374,7 +374,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             JDialog dialog = pane.createDialog(Globals.getGui(), "MIPS Keyboard Input"); 
             dialog.setVisible(true); 
             Object value = pane.getInputValue();
-            result[0] = (value instanceof String) ? (String) value : "";
+            result[0] = (value instanceof String && value != JOptionPane.UNINITIALIZED_VALUE) ? (String) value : "";
          };
          if (SwingUtilities.isEventDispatchThread()) {
             showDialog.run();
