@@ -789,10 +789,11 @@
                   return;
                }
                if (!TokenTypes.isIntegerTokenType(tokens.get(1).getType())
-               	|| Binary.stringToInt(tokens.get(1).getValue()) < 0) {
+               	|| Binary.stringToInt(tokens.get(1).getValue()) < 0
+               	|| Binary.stringToInt(tokens.get(1).getValue()) > 30) {
                   errors.add(new ErrorMessage(token.getSourceMIPSprogram(),
                      token.getSourceLine(), token.getStartPos(), "\"" + token.getValue()
-                     		+ "\" requires a non-negative integer"));
+                     		+ "\" requires an integer between 0 and 30"));
                   return;
                }
                int value = Binary.stringToInt(tokens.get(1).getValue()); // KENV 1/6/05
@@ -801,7 +802,7 @@
                } 
                else {
                   this.dataAddress.set(this.alignToBoundary(this.dataAddress.get(),
-                     (int) Math.pow(2, value)));
+                     1 << value));
                }
             }
          } 
@@ -1322,7 +1323,7 @@
    // For instance if args are 6 and 4, returns 8 (next multiple of 4 higher than 6).
    // NOTE: it will fix any symbol table entries for this address too. See else part.
       private int alignToBoundary(int address, int byteBoundary) {
-         int remainder = address % byteBoundary;
+         int remainder = Integer.remainderUnsigned(address, byteBoundary);
          if (remainder == 0) {
             return address;
          } 

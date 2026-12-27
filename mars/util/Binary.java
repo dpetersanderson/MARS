@@ -600,7 +600,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          
             if ((v.charAt(0) == '-') &&  // sign is optional but if present can only be -
                      (v.charAt(1) == '0') &&
-                     (Character.toUpperCase( v.charAt(1) ) == 'X') )
+                     (Character.toUpperCase( v.charAt(2) ) == 'X') )
                return true;  // Form is Sign 0x.... and the entire string is parseable as a number
             
             else if ((v.charAt(0) == '0') &&
