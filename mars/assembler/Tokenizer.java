@@ -52,6 +52,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private ErrorList errors;
       private MIPSprogram sourceMIPSprogram;
       private HashMap<String,String> equivalents; // DPS 11-July-2012
+      private static final int MAX_EQV_SUBSTITUTIONS = 256;
+      private int eqvSubstitutionCount = 0;
    	// The 8 escaped characters are: single quote, double quote, backslash, newline (linefeed),
    	// tab, backspace, return, form feed.  The characters and their corresponding decimal codes:
       private static final String escapedCharacters = "'\"\\ntbrf0";
@@ -90,7 +92,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          equivalents = new HashMap<>(); // DPS 11-July-2012
          List<TokenList> tokenList = new ArrayList<>();
          //List source = p.getSourceList();
-         List<SourceLine> source = processIncludes(p, new HashMap<>()); // DPS 9-Jan-2013
+         Map<String,String> inclFiles = new HashMap<>();
+         if (p.getFilename() != null) {
+            String rootCanonical = getCanonicalPathSafe(p.getFilename());
+            inclFiles.put(rootCanonical, rootCanonical);
+         }
+         List<SourceLine> source = processIncludes(p, inclFiles); // DPS 9-Jan-2013
          p.setSourceLineList(source);
          TokenList currentLineTokens;
          String sourceLine;
@@ -137,28 +144,34 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   filename = filename.substring(1, filename.length()-1); // get rid of quotes
                   // Handle either absolute or relative pathname for .include file
                   if (!new File(filename).isAbsolute()) {
-                     filename = new File(program.getFilename()).getParent()+File.separator+filename;
+                     String parent = (program.getFilename() == null) ? null : new File(program.getFilename()).getParent();
+                     filename = (parent == null) ? filename : parent + File.separator + filename;
                   }
-                  if (inclFiles.containsKey(filename)) {
+                  String canonicalName = getCanonicalPathSafe(filename);
+                  if (inclFiles.containsKey(canonicalName)) {
                      // This is a recursive include.  Generate error message and return immediately.
                      Token t = tl.get(ii+1);
                      errors.add(new ErrorMessage(program, t.getSourceLine(),t.getStartPos(), 
                         "Recursive include of file "+filename));
                      throw new ProcessingException(errors);
                   }
-                  inclFiles.put(filename, filename);
-                  MIPSprogram incl = new MIPSprogram();
+                  inclFiles.put(canonicalName, canonicalName);
                   try {
-                     incl.readSource(filename);
-                  }
-                      catch (ProcessingException p) {
-                        Token t = tl.get(ii+1);
-                        errors.add(new ErrorMessage(program, t.getSourceLine(),t.getStartPos(), 
-                           "Error reading include file "+filename));	
-                        throw new ProcessingException(errors);
+                     MIPSprogram incl = new MIPSprogram();
+                     try {
+                        incl.readSource(filename);
                      }
-                  List<SourceLine> allLines = processIncludes(incl, inclFiles);
-                  result.addAll(allLines);
+                         catch (ProcessingException p) {
+                           Token t = tl.get(ii+1);
+                           errors.add(new ErrorMessage(program, t.getSourceLine(),t.getStartPos(), 
+                              "Error reading include file "+filename));	
+                           throw new ProcessingException(errors);
+                        }
+                     List<SourceLine> allLines = processIncludes(incl, inclFiles);
+                     result.addAll(allLines);
+                  } finally {
+                     inclFiles.remove(canonicalName);
+                  }
                   hasInclude = true;
                   break;                  	
                } 
@@ -168,6 +181,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             }
          }
          return result;
+      }
+
+       private static String getCanonicalPathSafe(String path) {
+         try {
+            return new File(path).getCanonicalPath();
+         } catch (IOException ioe) {
+            return new File(path).getAbsolutePath();
+         }
       }
    	
    /**
@@ -289,7 +310,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          char[] token = new char[line.length];
          int tokenPos = 0;
          int tokenStartPos = 1;
-         boolean insideQuotedString = false;  
+         boolean insideQuotedString = false;
+         boolean escaped = false;
          if (Globals.debug) 
             System.out.println("source line --->"+theLine+"<---");
       // Each iteration of this loop processes one character in the source line.
@@ -297,7 +319,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             c = line[linePos];
             if (insideQuotedString) { // everything goes into token
                token[tokenPos++] = c;
-               if (c == '"' && token[tokenPos-2] != '\\') { // If quote not preceded by backslash, this is end
+               if (escaped) {
+                  escaped = false;
+               } else if (c == '\\') {
+                  escaped = true;
+               } else if (c == '"') {
                   this.processCandidateToken(token, program, lineNum, theLine, tokenPos, tokenStartPos, result);
                   tokenPos = 0;
                   insideQuotedString = false;
@@ -374,6 +400,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      tokenStartPos = linePos+1;
                      token[tokenPos++] = c;
                      insideQuotedString = true;
+                     escaped = false;
                      break;
                   case '\'' : // start of character constant (single quote).
                      if (tokenPos > 0) {
@@ -437,6 +464,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             } // if (insideQuotedString)
             linePos++;
          }  // while
+         if (insideQuotedString) {
+            errors.add(new ErrorMessage(program, lineNum, tokenStartPos, "Unterminated string literal"));
+            tokenPos = 0;
+         }
          if (tokenPos > 0) {
             this.processCandidateToken(token, program, lineNum, theLine, tokenPos, tokenStartPos, result);
             tokenPos = 0;
@@ -516,7 +547,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          }
          tokens.setProcessedLine(theLine); // DPS 03-Jan-2013. Related to changes of 11-July-2012.
       
-         return (substitutionMade) ? tokenizeLine(lineNum, theLine) : tokens;
+         if (substitutionMade) {
+            if (++eqvSubstitutionCount > MAX_EQV_SUBSTITUTIONS) {
+               errors.add(new ErrorMessage(program, lineNum, 1,
+                  "Too many .eqv substitutions on one line (possible recursive .eqv definition)"));
+               return tokens;
+            }
+            try {
+               return tokenizeLine(lineNum, theLine);
+            } finally {
+               eqvSubstitutionCount--;
+            }
+         }
+         return tokens;
       }
    	
 	
