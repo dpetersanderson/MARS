@@ -94,28 +94,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  
        public static int updateRegister(int num, int val){
          int old = 0;
-         if(num == 0){
-            //System.out.println("You can not change the value of the zero register.");
-         }
-         else {
-            for (int i=0; i< regFile.length; i++){
-               if(regFile[i].getNumber()== num) {
-                  old = (Globals.getSettings().getBackSteppingEnabled())
-                        ? Globals.program.getBackStepper().addRegisterFileRestore(num,regFile[i].setValue(val))
-                     	: regFile[i].setValue(val);
-                  break;
-               }
-            }
-         }
-         if(num== 33){//updates the hi register
+         if (num > 0 && num < regFile.length) {
             old = (Globals.getSettings().getBackSteppingEnabled())
-               	      ? Globals.program.getBackStepper().addRegisterFileRestore(num,hi.setValue(val))
-               			: hi.setValue(val);
+                  ? Globals.program.getBackStepper().addRegisterFileRestore(num, regFile[num].setValue(val))
+                  : regFile[num].setValue(val);
          }
-         else if(num== 34){// updates the low register
+         else if (num == 33) {//updates the hi register
             old = (Globals.getSettings().getBackSteppingEnabled())
-               	      ? Globals.program.getBackStepper().addRegisterFileRestore(num,lo.setValue(val))
-               			: lo.setValue(val);
+                  ? Globals.program.getBackStepper().addRegisterFileRestore(num, hi.setValue(val))
+                  : hi.setValue(val);
+         }
+         else if (num == 34) {// updates the low register
+            old = (Globals.getSettings().getBackSteppingEnabled())
+                  ? Globals.program.getBackStepper().addRegisterFileRestore(num, lo.setValue(val))
+                  : lo.setValue(val);
          }
          return old;
       }

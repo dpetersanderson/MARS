@@ -327,13 +327,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  
        public static int updateRegister(int num, int val){
          int old = 0;
-         for (int i=0; i< registers.length; i++){
-            if(registers[i].getNumber()== num) {
-               old = (Globals.getSettings().getBackSteppingEnabled())
-                        ? Globals.program.getBackStepper().addCoprocessor1Restore(num,registers[i].setValue(val))
-                  		: registers[i].setValue(val);
-               break;
-            }
+         if (num >= 0 && num < registers.length) {
+            old = (Globals.getSettings().getBackSteppingEnabled())
+                     ? Globals.program.getBackStepper().addCoprocessor1Restore(num, registers[num].setValue(val))
+                     : registers[num].setValue(val);
          }
          return old;
       }
