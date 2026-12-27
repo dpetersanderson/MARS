@@ -104,7 +104,7 @@ public class DigitalLabSim extends AbstractMarsToolAndApplication {
 	 	SecondCounter= new OneSecondCounter();
 	   	return panelTools;
     }
-    private synchronized void updateMMIOControlAndData(int dataAddr, int dataValue) {
+    private void updateMMIOControlAndData(int dataAddr, int dataValue) {
         if (!this.isBeingUsedAsAMarsTool || (this.isBeingUsedAsAMarsTool && connectButton.isConnected())) {
            synchronized (Globals.memoryAndRegistersLock) {
               try {
@@ -115,8 +115,17 @@ public class DigitalLabSim extends AbstractMarsToolAndApplication {
                     System.exit(0);
                  }
            }
-           if (Globals.getGui() != null && Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getCodeHighlighting() ) {
-              Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
+           if (Globals.getGui() != null) {
+              Runnable updateTask = () -> {
+                 if (Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getCodeHighlighting()) {
+                    Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
+                 }
+              };
+              if (SwingUtilities.isEventDispatchThread()) {
+                 updateTask.run();
+              } else {
+                 SwingUtilities.invokeLater(updateTask);
+              }
            }
         }
      }
