@@ -1446,11 +1446,10 @@
       // defined in a file not yet parsed).
          private int resolve(SymbolTable localSymtab) {
             int count = 0;
-            int labelAddress;
-            DataSegmentForwardReference entry;
+            int writeIdx = 0;
             for (int i = 0; i < forwardReferenceList.size(); i++) {
-               entry = forwardReferenceList.get(i);
-               labelAddress = localSymtab.getAddressLocalOrGlobal(entry.token.getValue());
+               DataSegmentForwardReference entry = forwardReferenceList.get(i);
+               int labelAddress = localSymtab.getAddressLocalOrGlobal(entry.token.getValue());
                if (labelAddress != SymbolTable.NOT_FOUND) {
                // patch address has to be valid b/c we already stored there...
                   try {
@@ -1458,10 +1457,13 @@
                   } 
                      catch (AddressErrorException aee) {
                      }
-                  forwardReferenceList.remove(i);
-                  i--; // needed because removal shifted the remaining list indices down
                   count++;
+               } else {
+                  forwardReferenceList.set(writeIdx++, entry);
                }
+            }
+            if (writeIdx < forwardReferenceList.size()) {
+               forwardReferenceList.subList(writeIdx, forwardReferenceList.size()).clear();
             }
             return count;
          }

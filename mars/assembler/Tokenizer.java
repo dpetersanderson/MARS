@@ -134,6 +134,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          List<SourceLine> result = new ArrayList<>(source.size());
          for (int i=0; i<source.size(); i++) {
             String line = source.get(i);
+            if (!containsIncludeDirective(line)) {
+               result.add(new SourceLine(line, program, i+1));
+               continue;
+            }
             TokenList tl = tokenizeLine(program, i+1, line, false);
             boolean hasInclude = false;
             for (int ii=0; ii<tl.size(); ii++) {
@@ -181,6 +185,16 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             }
          }
          return result;
+      }
+
+       private static boolean containsIncludeDirective(String line) {
+         int len = line.length();
+         for (int i = 0; i <= len - 8; i++) {
+            if (line.charAt(i) == '.' && line.regionMatches(true, i, ".include", 0, 8)) {
+               return true;
+            }
+         }
+         return false;
       }
 
        private static String getCanonicalPathSafe(String path) {
