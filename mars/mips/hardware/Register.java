@@ -44,6 +44,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// are the only methods here used by the register collection
    	// (RegisterFile, Coprocessor0, Coprocessor1) methods. 
       private volatile int value;
+      private volatile boolean hasObservers;
       
    	 /**
         *  Creates a new register with specified name, number, and value.
@@ -74,7 +75,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  *   @return value The value of the Register.
    	  */
    	  
-       public synchronized int getValue(){
+       public int getValue(){
          notifyAnyObservers(AccessNotice.READ);
          return value;
       }
@@ -86,7 +87,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  *   @return value The value of the Register.
    	  */
    	  
-       public synchronized int getValueNoNotify(){
+       public int getValueNoNotify(){
          return value;
       }
 		
@@ -140,11 +141,26 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          resetValue = reset;
       }
    
+       public synchronized void addObserver(Observer o) {
+         super.addObserver(o);
+         hasObservers = countObservers() > 0;
+      }
+
+       public synchronized void deleteObserver(Observer o) {
+         super.deleteObserver(o);
+         hasObservers = countObservers() > 0;
+      }
+
+       public synchronized void deleteObservers() {
+         super.deleteObservers();
+         hasObservers = false;
+      }
+
    //
    // Method to notify any observers of register operation that has just occurred.
    //
        private void notifyAnyObservers(int type) {
-         if (this.countObservers() > 0){// && Globals.program != null) && Globals.program.inSteppedExecution()) {
+         if (this.hasObservers){
             this.setChanged();
             this.notifyObservers(new RegisterAccessNotice(type, this.name));
          } 
