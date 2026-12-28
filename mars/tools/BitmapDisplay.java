@@ -4,6 +4,7 @@
    import javax.swing.event.*;
    import java.awt.*;
    import java.awt.event.*;
+   import java.awt.image.*;
    import java.util.*;
    import mars.tools.*;
    import mars.mips.hardware.*;
@@ -84,7 +85,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private int defaultBaseAddressIndex;
       private int baseAddress;
    	
-      private Grid theGrid;
+      private volatile Grid theGrid;
    	         	
    	/**
    	 * Simple constructor, likely used to run a stand-alone bitmap display tool.
@@ -466,13 +467,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        private void updateColorForAddress(MemoryAccessNotice notice) {
          int address = notice.getAddress();
          int value   = notice.getValue();
-         int offset = (address - baseAddress)/Memory.WORD_LENGTH_BYTES;
-         try {
-            theGrid.setElement(offset / theGrid.getColumns(), offset % theGrid.getColumns(), value);
-         } 
-             catch (IndexOutOfBoundsException e) {
-                 // If address is out of range for display, do nothing.  
-            }
+         theGrid.setElement((address - baseAddress)/Memory.WORD_LENGTH_BYTES, value);
       }
    	  
    	  
@@ -494,17 +489,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       
       	// Paint the color codes.
           private void paintGrid(Graphics g, Grid grid) {
-            int upperLeftX = 0, upperLeftY = 0;
-            for (int i=0; i<grid.getRows(); i++) {
-               for (int j=0; j<grid.getColumns(); j++) {
-                  g.setColor(grid.getElementFast(i,j));
-                  g.fillRect(upperLeftX, upperLeftY, unitPixelWidth, unitPixelHeight); 
-                  upperLeftX += unitPixelWidth;   // faster than multiplying
-               }
-            	// get ready for next row...
-               upperLeftX = 0;
-               upperLeftY += unitPixelHeight;     // faster than multiplying
-            }
+            g.drawImage(grid.image, 0, 0, grid.getColumns()*unitPixelWidth, grid.getRows()*unitPixelHeight, null);
          }
       }
    
@@ -513,14 +498,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// Represents grid of colors
        private class Grid {
       
-         Color[][] grid;
+         private final BufferedImage image;
+         private final int[] pixels; // the image's own data, one element for each grid element in row-major order
          int rows, columns;
       	 		  
           private Grid(int rows, int columns) {
-            grid = new Color[rows][columns];
+            image = new BufferedImage(columns, rows, BufferedImage.TYPE_INT_RGB);
+            pixels = ((DataBufferInt)image.getRaster().getDataBuffer()).getData();
             this.rows = rows;
             this.columns = columns;
-            reset();
          }
        
           private int getRows() {
@@ -531,35 +517,16 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             return columns;
          }
       
-      	// Returns value in given grid element; null if row or column is out of range.			
-          private Color getElement(int row, int column) {
-            return (row>=0 && row<=rows && column>=0 && column<=columns) ? grid[row][column] : null;			
-         }
-      
-      	// Returns value in given grid element without doing any row/column index checking.
-      	// Is faster than getElement but will throw array index out of bounds exception if
-      	// parameter values are outside the bounds of the grid.			
-          private Color getElementFast(int row, int column) {
-            return grid[row][column];			
-         }
-      	      	
-      	// Set the grid element.
-          private void setElement(int row, int column, int color) {
-            grid[row][column] = new Color(color);
-         }
-      	
-      	// Set the grid element.
-          private void setElement(int row, int column, Color color) {
-            grid[row][column] = color;
+      	// Set the grid element.  If offset is out of range for the grid, do nothing.
+          private void setElement(int offset, int color) {
+            if (offset>=0 && offset<pixels.length) {
+               pixels[offset] = color;
+            }
          }
       
       	// Just set all grid elements to black.
           private void reset() {
-            for (int i=0; i<rows; i++) {
-               for (int j=0; j<columns; j++) {
-                  grid[i][j] = Color.BLACK;
-               }
-            }
+            Arrays.fill(pixels, 0);
          }
       }  	
    
