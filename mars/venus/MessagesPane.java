@@ -4,7 +4,6 @@
    import javax.swing.text.*;
    import java.awt.*;
    import java.awt.event.*;
-   import java.util.concurrent.ArrayBlockingQueue;
    import javax.swing.event.DocumentListener;
    import javax.swing.undo.UndoableEdit;
    import mars.simulator.Simulator;
@@ -412,7 +411,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  // Thread class for obtaining user input in the Run I/O window (MessagesPane)
    	  // Written by Ricardo Fernández Pascual [rfernandez@ditec.um.es] December 2009.
        class Asker implements Runnable {
-         ArrayBlockingQueue<String> resultQueue = new ArrayBlockingQueue<>(1);
+         String response;
          int initialPos;
          int maxLen;
           Asker(int maxLen) {
@@ -507,20 +506,34 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   });
          }
           void returnResponse() {
+            String text;
             try {
                int p = Math.min(initialPos, run.getDocument().getLength());
                int l = Math.min(run.getDocument().getLength() - p, maxLen >= 0 ? maxLen : Integer.MAX_VALUE);
-               resultQueue.offer(run.getText(p, l));
+               text = run.getText(p, l);
             } 
                 catch (BadLocationException ex) {
                     // this cannot happen
-                  resultQueue.offer("");
+                  text = "";
                }
+            synchronized (Globals.memoryAndRegistersLock) {
+               if (response == null) {
+                  response = text;
+               }
+               Globals.memoryAndRegistersLock.notifyAll();
+            }
          }
           String response() {
             EventQueue.invokeLater(this);
             try {
-               return resultQueue.take();
+               // The simulator holds the lock during an instruction.  Waiting on it gives it up, otherwise
+               // editing a register or connecting a tool would block the event dispatch thread for good.
+               synchronized (Globals.memoryAndRegistersLock) {
+                  while (response == null) {
+                     Globals.memoryAndRegistersLock.wait();
+                  }
+                  return response;
+               }
             } 
                 catch (InterruptedException ex) {
                   return null;

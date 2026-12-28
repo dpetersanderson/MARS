@@ -142,7 +142,8 @@ public class JEditTextArea extends JComponent
    	// One can also accomplish this using: setFocusTraversalKeysEnabled(false);
    	// but that seems heavy-handed.
    	// DPS 12May2010
-      KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher( 
+   	// Registered only while this component is part of a window, see addNotify().
+      tabKeyDispatcher = 
             new KeyEventDispatcher() {
                public boolean dispatchKeyEvent(KeyEvent e) {
                   if (JEditTextArea.this.isFocusOwner() && e.getKeyCode()==KeyEvent.VK_TAB &&  e.getModifiers()==0) {
@@ -153,7 +154,7 @@ public class JEditTextArea extends JComponent
                      return false;
                   }
                }
-            });
+            };
    		
    // We don't seem to get the initial focus event?
       focusedComponent = this;
@@ -1567,6 +1568,12 @@ public class JEditTextArea extends JComponent
       }
    }
 
+   public void addNotify()
+   {
+      super.addNotify();
+      KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(tabKeyDispatcher);
+   }
+
 /**
  * Called by the AWT when this component is removed from it's parent.
  * This stops clears the currently focused component.
@@ -1574,6 +1581,7 @@ public class JEditTextArea extends JComponent
    public void removeNotify()
    {
       super.removeNotify();
+      KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(tabKeyDispatcher);
       if(focusedComponent == this)
          focusedComponent = null;
    }
@@ -1611,6 +1619,7 @@ public class JEditTextArea extends JComponent
 
    protected static JEditTextArea focusedComponent;
    protected static Timer caretTimer;
+   private final KeyEventDispatcher tabKeyDispatcher;
 
    protected TextAreaPainter painter;
 

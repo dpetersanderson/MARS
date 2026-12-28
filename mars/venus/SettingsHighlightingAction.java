@@ -365,6 +365,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (executePane.getTextSegmentWindow().getContentPane().getComponentCount() > 0) {
             executePane.getDataSegmentWindow().updateValues();
             executePane.getTextSegmentWindow().highlightStepAtPC();
+            executePane.getTextSegmentWindow().repaint();
          }
       }
    					

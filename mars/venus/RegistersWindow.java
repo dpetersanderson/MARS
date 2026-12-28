@@ -47,7 +47,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private static JTable table;
       private static Register [] registers;
       private Object[][] tableData;
-      private boolean highlighting;
+      private volatile boolean highlighting;
       private int highlightRow;
       private ExecutePane executePane;
       private static final int NAME_COLUMN = 0;
@@ -200,9 +200,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             if (access.getAccessType()==AccessNotice.WRITE) {
             	// Uses the same highlighting technique as for Text Segment -- see
             	// AddressCellRenderer class in DataSegmentWindow.java.
-               this.highlighting = true;
-               this.highlightCellForRegister((Register)observable);
-               Globals.getGui().getRegistersPane().setSelectedComponent(this);
+               DisplayUpdater.update(this, () -> {
+                  this.highlighting = true;
+                  this.highlightCellForRegister((Register)observable);
+                  Globals.getGui().getRegistersPane().setSelectedComponent(this);
+               });
             }
          }
       }

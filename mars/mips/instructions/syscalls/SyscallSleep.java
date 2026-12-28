@@ -40,6 +40,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
     public class SyscallSleep extends AbstractSyscall {
+       private static final int SHORT_SLEEP = 50;
+   
    /**
     * Build an instance of the syscall with its default service number and name.
     */
@@ -56,7 +58,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
                try
                {
-                  Thread.sleep(RegisterFile.getValue(4)); // units of milliseconds  1000 millisec = 1 sec.
+                  // units of milliseconds  1000 millisec = 1 sec.
+                  long remaining = RegisterFile.getValue(4);
+                  long end = System.nanoTime()/1000000 + remaining;
+                  // The simulator holds the lock during an instruction.  Waiting gives it up, so that a long
+                  // sleep does not block the GUI.  Timed waits are imprecise, so sleep for the last part.
+                  synchronized (Globals.memoryAndRegistersLock)
+                  {
+                     while (remaining > SHORT_SLEEP)
+                     {
+                        Globals.memoryAndRegistersLock.wait(remaining - SHORT_SLEEP);
+                        remaining = Math.max(0, end - System.nanoTime()/1000000);
+                     }
+                  }
+                  Thread.sleep(remaining);
                }
                catch (InterruptedException e)
                {
