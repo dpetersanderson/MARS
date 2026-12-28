@@ -62,6 +62,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                {
                    return; // no exception handling
                }
+               catch (IllegalArgumentException e)
+               {
+                   throw new ProcessingException(statement,
+                           "sleep time cannot be negative (syscall "+this.getNumber()+")",
+                           Exceptions.SYSCALL_EXCEPTION);
+               }
        }
 
    }

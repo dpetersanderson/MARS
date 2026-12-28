@@ -82,7 +82,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          {
             try
             {  
-               input = getInputReader().readLine();
+               input = readInputLine();
             } 
                 catch (IOException e)
                {}
@@ -117,7 +117,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          {
             try
             {
-               input = getInputReader().readLine();
+               input = readInputLine();
             } 
                 catch (IOException e)
                {}
@@ -151,7 +151,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          {
             try
             {
-               input = getInputReader().readLine();
+               input = readInputLine();
             } 
                 catch (IOException e)
                {}
@@ -201,7 +201,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          {
             try
             {
-               input = getInputReader().readLine();
+               input = readInputLine();
             } 
                 catch (IOException e)
                {}
@@ -244,7 +244,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          {
             try
             {
-               input = getInputReader().readLine();
+               input = readInputLine();
             } 
                 catch (IOException e)
                {}
@@ -289,9 +289,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        /////////////// DPS 8-Jan-2013  ////////////////////////////////////////////////////
        /// Write to STDOUT or STDERR file descriptor while using IDE - write to Messages pane. 
          if ((fd==STDOUT || fd==STDERR) && Globals.getGui() != null) {
-            String data = new String(myBuffer);
-            Globals.getGui().getMessagesPane().postRunMessage(data);
-            return data.length();
+            Globals.getGui().getMessagesPane().postRunMessage(new String(myBuffer, 0, lengthRequested));
+            return lengthRequested;
          }
        ///////////////////////////////////////////////////////////////////////////////////
        //// When running in command mode, code below works for either regular file or STDOUT/STDERR
@@ -501,6 +500,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             inputReader = new BufferedReader(new InputStreamReader(System.in));  
          }
          return inputReader;
+      }
+   
+       private static String readInputLine() throws IOException {
+         String line = getInputReader().readLine();
+         return (line == null) ? "" : line; // readLine() returns null at end of input
       }
    	
    	
