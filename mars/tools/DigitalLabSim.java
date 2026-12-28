@@ -233,13 +233,14 @@ public class DigitalLabSim extends AbstractMarsToolAndApplication {
     	}
     	public void paint(Graphics g) {
     		char c='a';	
+    		char segments=aff;
     		while(c<='h'){			
-    			if ((aff & 0x1) == 1)
+    			if ((segments & 0x1) == 1)
     				g.setColor(Color.RED);
     			else
     				g.setColor(Color.LIGHT_GRAY);
     			SwitchSegment(g,c);
-				aff = (char)(aff  >>>1);
+				segments = (char)(segments  >>>1);
 				c++;
     		}
     	}
