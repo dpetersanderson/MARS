@@ -121,6 +121,17 @@ public class DelayedBranch {
 	}
 
    /**
+	 *  Restore the state that an instruction started with, when that instruction is undone.
+	 *
+	 *  @param inDelaySlot true if the instruction executed in a delay slot
+	 *  @param targetAddress The address to branch to after the delay slot
+	 */
+	 static void restore(boolean inDelaySlot, int targetAddress) {
+	  state = inDelaySlot ? TRIGGERED : CLEARED;
+	  branchTargetAddress = inDelaySlot ? targetAddress : 0;
+	}
+	
+   /**
 	 *  Return registration status.  Is false initially, true after register() is called
 	 *  but becomes false after trigger() or clear() are called.  This method has package
 	 *  visibility.
