@@ -127,6 +127,15 @@ public class BHTSimulator extends AbstractMarsToolAndApplication implements Acti
 	
 	
 	/**
+	 *  Removes BHTSimulator as observer of the text segment and the program counter.
+	 */
+	protected void deleteAsObserver() { 
+		super.deleteAsObserver();
+		deleteAsObserver(RegisterFile.getProgramCounterRegister());
+	}
+	
+	
+	/**
 	 * Creates a GUI and initialize the GUI with the default values.
 	 */
 	protected JComponent buildMainDisplayArea() {
