@@ -3,7 +3,7 @@ MARS (official) MIPS Assembler and Runtime Simulator
 
  MARS is a lightweight interactive development environment (IDE) for programming in MIPS assembly language, intended for educational-level use with Patterson and Hennessy's Computer Organization and Design.
 
- It is available for you to download as an executable JAR file.  Get it from the [Releases page](https://github.com/dpetersanderson/MARS/releases).
+ It is available for you to download as a ZIP or TAR archive.  Get it from the [Releases page](https://github.com/dpetersanderson/MARS/releases), unpack it and start `bin/Mars`, on Windows `bin\Mars.bat`.  The executable JAR file is in the directory `lib`.  MARS needs Java 8 or later.
 
  Update: As of 24 December 2026 there is a new release, MARS 4.6, thanks to several generous Github contributors.
 

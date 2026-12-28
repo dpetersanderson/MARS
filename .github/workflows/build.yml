@@ -16,44 +16,73 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - id: setup-java
-        uses: actions/setup-java@v6
-        continue-on-error: true
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '8'
+          java-version: 21
 
-      - name: Fallback to Zulu JDK 8
-        if: steps.setup-java.outcome != 'success'
-        uses: actions/setup-java@v6
+      # also validates the Gradle wrapper; "basic" is the MIT licensed cache
+      - uses: gradle/actions/setup-gradle@v6
         with:
-          distribution: zulu
-          java-version: '8'
+          cache-provider: basic
 
-      - name: Compile
-        run: |
-          find . -name '*.class' -delete
-          find mars -name '*.java' > sources.txt
-          javac -nowarn -encoding UTF-8 Mars.java @sources.txt
-          rm sources.txt
+      - name: Build
+        run: ./gradlew assemble
 
-      - name: Package
-        run: >
-          jar cmf mainclass.txt Mars.jar PseudoOps.txt Config.properties
-          Syscall.properties Settings.properties MARSlicense.txt mainclass.txt
-          MipsXRayOpcode.xml registerDatapath.xml controlDatapath.xml
-          ALUcontrolDatapath.xml CreateMarsJar.bat Mars.java Mars.class
-          docs help images mars
-
+      # starts the packed program, li needs the resource PseudoOps.txt
       - name: Smoke test
         run: |
-          printf '.text\nli $v0, 1\nli $a0, 42\nsyscall\n' > smoke.asm
-          java -Djava.awt.headless=true -jar Mars.jar nc smoke.asm | grep -qx 42
+          unzip -q build/distributions/Mars-*.zip -d build/smoke
+          printf '.text\nli $v0, 1\nli $a0, 42\nsyscall\n' > build/smoke/smoke.asm
+          JAVA_OPTS=-Djava.awt.headless=true build/smoke/Mars-*/bin/Mars nc build/smoke/smoke.asm | grep -qx 42
+
+      # the version is in the tag, in build.gradle.kts (names of the files) and in Globals.java (shown by MARS)
+      - name: Check version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          if [ ! -f "build/distributions/Mars-$version.zip" ]; then
+            echo "::error file=build.gradle.kts::the version is not $version as in the tag"
+            exit 1
+          fi
+          if ! JAVA_OPTS=-Djava.awt.headless=true build/smoke/Mars-*/bin/Mars build/smoke/smoke.asm | grep -qF "MARS $version "; then
+            echo "::error file=src/main/java/mars/Globals.java::the version is not $version as in the tag"
+            exit 1
+          fi
+
+      - name: Test
+        id: test
+        run: ./gradlew check
+
+      # lists every test on the summary page of the run
+      - name: Test results
+        if: always() && steps.test.outcome != 'skipped'
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: build/test-results/test/TEST-*.xml
+          annotate_only: true
+          include_passed: true
+          detailed_summary: true
+          group_suite: true
+          require_tests: true
 
       - uses: actions/upload-artifact@v7
         with:
           name: Mars
-          path: Mars.jar
+          path: build/distributions/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Mars-javadoc
+          path: build/libs/*-javadoc.jar
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Mars-sources
+          path: build/libs/*-sources.jar
+          if-no-files-found: error
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -62,15 +91,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      # all artifacts of this run, in one directory
       - uses: actions/download-artifact@v8
         with:
-          name: Mars
+          merge-multiple: true
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: |
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "MARS $TAG" --generate-notes
-          gh release upload "$TAG" Mars.jar --clobber
+        run: gh release create "$TAG" ./* --title "MARS $TAG" --generate-notes --verify-tag
