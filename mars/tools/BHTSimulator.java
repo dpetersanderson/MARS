@@ -27,11 +27,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 package mars.tools;
 
+import java.awt.Color;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.Observable;
 
 import javax.swing.JComponent;
+import javax.swing.JTable;
 
 import mars.ProgramStatement;
 import mars.mips.hardware.AccessNotice;
@@ -91,6 +93,20 @@ public class BHTSimulator extends AbstractMarsToolAndApplication implements Acti
 	
 	/** state variable that signals if the last branch was taken */
 	private boolean m_lastBranchTaken;
+	
+	/** guards the BHT and the fields below, written by the simulator thread and shown by the event dispatch thread */
+	private final Object m_lock = new Object();
+	
+	/** texts describing the branch instruction being executed */
+	private String m_instruction = "", m_address = "", m_index = "";
+	
+	/** range of marked BHT rows, empty if the last row precedes the first */
+	private int m_firstMarkedRow = 0, m_lastMarkedRow = -1;
+	
+	/** color of the marked BHT rows, null before the first branch */
+	private Color m_markColor;
+	
+	private final ToolLog m_log = new ToolLog();
 	
 	
 	/**
@@ -165,16 +181,59 @@ public class BHTSimulator extends AbstractMarsToolAndApplication implements Acti
 	 * Resets the simulator by clearing the GUI elements and resetting the BHT.  
 	 */
 	protected void resetSimulator() {
-		m_gui.getTfInstruction().setText("");
-		m_gui.getTfAddress().setText("");
-		m_gui.getTfIndex().setText("");
-		m_gui.getTaLog().setText("");
-		m_bhtModel.initBHT(((Integer)m_gui.getCbBHTentries().getSelectedItem()).intValue(), 
-				((Integer)m_gui.getCbBHThistory().getSelectedItem()).intValue(), 
-				((String)m_gui.getCbBHTinitVal().getSelectedItem()).equals(BHTSimGUI.BHT_TAKE_BRANCH));		
+		synchronized (m_lock) {
+			clearCurrentBranch();
+			m_log.clear();
+			m_bhtModel.initBHT(((Integer)m_gui.getCbBHTentries().getSelectedItem()).intValue(), 
+					((Integer)m_gui.getCbBHThistory().getSelectedItem()).intValue(), 
+					((String)m_gui.getCbBHTinitVal().getSelectedItem()).equals(BHTSimGUI.BHT_TAKE_BRANCH));		
 		
-		m_pendingBranchInstAddress = 0;
-		m_lastBranchTaken = false;
+			m_pendingBranchInstAddress = 0;
+			m_lastBranchTaken = false;
+		}
+		m_gui.getTaLog().setText("");
+		updateDisplay();
+	}
+	
+	
+	private void clearCurrentBranch() {
+		m_instruction = m_address = m_index = "";
+		m_firstMarkedRow = 0;
+		m_lastMarkedRow = -1;
+	}
+	
+	
+	/**
+	 * Shows the current branch instruction, the BHT and the new log messages.
+	 */
+	protected void updateDisplay() {
+		String instruction, address, index;
+		int firstMarkedRow, lastMarkedRow;
+		Color markColor;
+		synchronized (m_lock) {
+			instruction = m_instruction;
+			address = m_address;
+			index = m_index;
+			firstMarkedRow = m_firstMarkedRow;
+			lastMarkedRow = m_lastMarkedRow;
+			markColor = m_markColor;
+		}
+		m_gui.getTfInstruction().setText(instruction);
+		m_gui.getTfAddress().setText(address);
+		m_gui.getTfIndex().setText(index);
+		
+		JTable table = m_gui.getTabBHT();
+		m_bhtModel.fireTableRowsUpdated(0, m_bhtModel.getRowCount()-1);
+		if (markColor != null) {
+			table.setSelectionBackground(markColor);
+		}
+		if (firstMarkedRow <= lastMarkedRow) {
+			table.setRowSelectionInterval(firstMarkedRow, lastMarkedRow);
+		}
+		else {
+			table.clearSelection();
+		}
+		m_log.showIn(m_gui.getTaLog());
 	}
 	
 	
@@ -192,20 +251,24 @@ public class BHTSimulator extends AbstractMarsToolAndApplication implements Acti
 		int address = stmt.getAddress();
 		int idx = m_bhtModel.getIdxForAddress(address);		
 		
-		// update the GUI
-		m_gui.getTfInstruction().setText(strStmt);
-		m_gui.getTfAddress().setText("0x" + Integer.toHexString(address));
-		m_gui.getTfIndex().setText("" + idx);		
+		m_instruction = strStmt;
+		m_address = "0x" + Integer.toHexString(address);
+		m_index = "" + idx;
 						
-		// mark the affected BHT row
-		m_gui.getTabBHT().setSelectionBackground(BHTSimGUI.COLOR_PREPREDICTION);
-		m_gui.getTabBHT().addRowSelectionInterval(idx, idx);
+		// mark the affected BHT row, along with adjacent rows still marked by the previous branch
+		m_markColor = BHTSimGUI.COLOR_PREPREDICTION;
+		if (m_firstMarkedRow > m_lastMarkedRow || idx < m_firstMarkedRow-1 || idx > m_lastMarkedRow+1) {
+			m_firstMarkedRow = m_lastMarkedRow = idx;
+		}
+		else {
+			m_firstMarkedRow = Math.min(m_firstMarkedRow, idx);
+			m_lastMarkedRow = Math.max(m_lastMarkedRow, idx);
+		}
 		
 		// add output to log
-		m_gui.getTaLog().append("instruction " + strStmt + " at address 0x" + Integer.toHexString(address) + ", maps to index " + idx + "\n");
-		m_gui.getTaLog().append("branches to address 0x" + BHTSimulator.extractBranchAddress(stmt) + "\n");		
-		m_gui.getTaLog().append("prediction is: " + (m_bhtModel.getPredictionAtIdx(idx) ? "take" : "do not take") + "...\n");
-		m_gui.getTaLog().setCaretPosition(m_gui.getTaLog().getDocument().getLength());
+		m_log.write("instruction " + strStmt + " at address 0x" + Integer.toHexString(address) + ", maps to index " + idx + "\n");
+		m_log.write("branches to address 0x" + BHTSimulator.extractBranchAddress(stmt) + "\n");		
+		m_log.write("prediction is: " + (m_bhtModel.getPredictionAtIdx(idx) ? "take" : "do not take") + "...\n");
 				
 	}
 			
@@ -226,13 +289,11 @@ public class BHTSimulator extends AbstractMarsToolAndApplication implements Acti
 		// check if the prediction is correct 
 		boolean correctPrediction = m_bhtModel.getPredictionAtIdx(idx) == branchTaken;
 		
-		m_gui.getTabBHT().setSelectionBackground(correctPrediction ? BHTSimGUI.COLOR_PREDICTION_CORRECT: BHTSimGUI.COLOR_PREDICTION_INCORRECT);
+		m_markColor = correctPrediction ? BHTSimGUI.COLOR_PREDICTION_CORRECT: BHTSimGUI.COLOR_PREDICTION_INCORRECT;
 				
 		// add some output at the log
-		m_gui.getTaLog().append("branch " + (branchTaken ? "taken" : "not taken") + ", prediction was " + ( correctPrediction ? "correct" : "incorrect") + "\n\n");		
-		m_gui.getTaLog().setCaretPosition(m_gui.getTaLog().getDocument().getLength());
+		m_log.write("branch " + (branchTaken ? "taken" : "not taken") + ", prediction was " + ( correctPrediction ? "correct" : "incorrect") + "\n\n");		
 		
-		// update the BHT -> causes refresh of the table
 		m_bhtModel.updatePredictionAtIdx(idx, branchTaken);				
 	}
 	
@@ -341,40 +402,38 @@ public class BHTSimulator extends AbstractMarsToolAndApplication implements Acti
 				
 				// necessary to handle possible null pointers at the end of the program 
 				// (e.g., if the simulator tries to execute the next instruction after the last instruction in the text segment) 
-				if (stmt != null) {								
-					
-					boolean clearTextFields = true;
-					
-					// first, check if there's a pending branch to handle
-					if (m_pendingBranchInstAddress != 0) {						
-						handleExecBranchInst(m_pendingBranchInstAddress, m_lastBranchTaken);
-						clearTextFields = false;
-						m_pendingBranchInstAddress = 0;
-					}
-					
-					
-					// if current instruction is branch instruction
-					if (BHTSimulator.isBranchInstruction(stmt)) {						
-						handlePreBranchInst(stmt);
-						m_lastBranchTaken = willBranch(stmt);
-						m_pendingBranchInstAddress = stmt.getAddress();
-						clearTextFields = false;
-					}
-
-					
-					// clear text fields and selection
-					if (clearTextFields) {
-						m_gui.getTfInstruction().setText("");
-						m_gui.getTfAddress().setText("");
-						m_gui.getTfIndex().setText("");
-						m_gui.getTabBHT().clearSelection();						
-					}
-				}					
-				else {
-					// check if there's a pending branch to handle
-					if (m_pendingBranchInstAddress != 0) {						
-						handleExecBranchInst(m_pendingBranchInstAddress, m_lastBranchTaken);						
-						m_pendingBranchInstAddress = 0;
+				synchronized (m_lock) {
+					if (stmt != null) {								
+						
+						boolean clearCurrentBranch = true;
+						
+						// first, check if there's a pending branch to handle
+						if (m_pendingBranchInstAddress != 0) {						
+							handleExecBranchInst(m_pendingBranchInstAddress, m_lastBranchTaken);
+							clearCurrentBranch = false;
+							m_pendingBranchInstAddress = 0;
+						}
+						
+						
+						// if current instruction is branch instruction
+						if (BHTSimulator.isBranchInstruction(stmt)) {						
+							handlePreBranchInst(stmt);
+							m_lastBranchTaken = willBranch(stmt);
+							m_pendingBranchInstAddress = stmt.getAddress();
+							clearCurrentBranch = false;
+						}
+	
+						
+						if (clearCurrentBranch) {
+							clearCurrentBranch();						
+						}
+					}					
+					else {
+						// check if there's a pending branch to handle
+						if (m_pendingBranchInstAddress != 0) {						
+							handleExecBranchInst(m_pendingBranchInstAddress, m_lastBranchTaken);						
+							m_pendingBranchInstAddress = 0;
+						}
 					}
 				}
 			} 

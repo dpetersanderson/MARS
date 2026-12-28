@@ -170,6 +170,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 */
        public void update(Observable register, Object accessNotice) {
          if (((AccessNotice)accessNotice).getAccessType()==AccessNotice.WRITE) {
+            if (SwingUtilities.isEventDispatchThread()) {
+               updateDisplay();
+            } 
+            else {
+               scheduleDisplayUpdate();
+            }
+         }
+      }
+   
+      /**
+   	 * Show the value of the "attached" register, if any.
+   	 */
+       protected void updateDisplay() {
+         if (attachedRegister != null) {
             updateDisplays(new FlavorsOfFloat().buildOneFromInt(attachedRegister.getValue()));
          }
       }

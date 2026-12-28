@@ -225,7 +225,6 @@ public class InstructionCounter extends AbstractMarsToolAndApplication {
 			// TODO Auto-generated catch block
 			e.printStackTrace();
 		}
-		updateDisplay();
 	}
 	
 //	@Override

@@ -203,7 +203,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 */
        protected void processMIPSUpdate(Observable memory, AccessNotice accessNotice) {
          incrementReferenceCountForAddress(((MemoryAccessNotice)accessNotice).getAddress());
-         updateDisplay();
       }
    	
    

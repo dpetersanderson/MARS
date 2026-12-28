@@ -46,7 +46,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 	 * of final access (where address found or stored).  Also added log display to GUI (previously System.out).</p>
 	 */
     public class CacheSimulator extends AbstractMarsToolAndApplication {
-      private static boolean debug = false; // controls display of debugging info
+      private static volatile boolean debug = false; // controls display of debugging info
       private static String version = "Version 1.2";
       private static String heading =  "Simulate and illustrate data cache performance";
    	// Major GUI components
@@ -88,6 +88,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private AbstractCache theCache;   			
       private int memoryAccessCount, cacheHitCount, cacheMissCount;
       private double cacheHitRate;
+   	// Guards the above and the animation colors: the simulator thread changes them, the event dispatch thread shows them
+      private final Object cacheLock = new Object();
+      private final ToolLog log = new ToolLog();
       
    	// RNG used for random replacement policy.  For testing, set seed for reproducible stream
       private Random randu = new Random(0);  
@@ -216,11 +219,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 new ActionListener() {
                    public void actionPerformed(ActionEvent e) {
                      updateCacheSetSizeSelector();
-                     theCache = createNewCache();
-                     resetCounts();
+                     synchronized (cacheLock) {
+                        theCache = createNewCache();
+                        resetCounts();
+                        animations.fillAnimationBoxWithCacheBlocks();
+                     }
                      updateDisplay();
                      updateCacheSizeDisplay();
-                     animations.fillAnimationBoxWithCacheBlocks();
                   }
                });			
       
@@ -418,17 +423,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 */
        protected void processMIPSUpdate(Observable memory, AccessNotice accessNotice) {
          MemoryAccessNotice notice = (MemoryAccessNotice) accessNotice;
-         memoryAccessCount++;
-         CacheAccessResult cacheAccessResult = theCache.isItAHitThenReadOnMiss(notice.getAddress());
-         if (cacheAccessResult.isHit()) {
-            cacheHitCount++;
-            animations.showHit(cacheAccessResult.getBlock());
-         } 
-         else {
-            cacheMissCount++;
-            animations.showMiss(cacheAccessResult.getBlock());
+         synchronized (cacheLock) {
+            memoryAccessCount++;
+            CacheAccessResult cacheAccessResult = theCache.isItAHitThenReadOnMiss(notice.getAddress());
+            if (cacheAccessResult.isHit()) {
+               cacheHitCount++;
+               animations.showHit(cacheAccessResult.getBlock());
+            } 
+            else {
+               cacheMissCount++;
+               animations.showMiss(cacheAccessResult.getBlock());
+            }
+            cacheHitRate = cacheHitCount / (double)memoryAccessCount;
          }
-         cacheHitRate = cacheHitCount / (double)memoryAccessCount;
       }
    	
    
@@ -474,10 +481,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 *  Overrides inherited method that does nothing.
    	 */
        protected void reset() {
-         theCache = createNewCache();
-         resetCounts();
+         synchronized (cacheLock) {
+            theCache = createNewCache();
+            resetCounts();
+            animations.reset();
+         }
          updateDisplay();
-         animations.reset();
          resetLogDisplay();
       }
    
@@ -487,10 +496,16 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 *  is running in timed mode.  Overrides inherited method that does nothing.
    	 */
        protected void updateDisplay() {
-         updateMemoryAccessCountDisplay();
-         updateCacheHitCountDisplay();
-         updateCacheMissCountDisplay();
-         updateCacheHitRateDisplay();
+         synchronized (cacheLock) {
+            updateMemoryAccessCountDisplay();
+            updateCacheHitCountDisplay();
+            updateCacheMissCountDisplay();
+            updateCacheHitRateDisplay();
+            if (animations != null) {
+               animations.display();
+            }
+         }
+         log.showIn(logText);
       }
    
    	
@@ -581,12 +596,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       }
       
        private void resetLogDisplay() {
+         log.clear();
          logText.setText("");
       }
    	
        private void writeLog(String text) {
-         logText.append(text);
-         logText.setCaretPosition(logText.getDocument().getLength());
+         log.write(text);
       }
    	
    
@@ -846,6 +861,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        
          private Box animation;
          private JTextField[] blocks;
+         private Color[] blockColors;
          public final Color hitColor = Color.GREEN;
          public final Color missColor = Color.RED;
          public final Color defaultColor = Color.WHITE;
@@ -863,16 +879,22 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          }
       	 
           public void showHit(int blockNum) {
-            blocks[blockNum].setBackground(hitColor);
+            blockColors[blockNum] = hitColor;
          }
       	
           public void showMiss(int blockNum) {
-            blocks[blockNum].setBackground(missColor);
+            blockColors[blockNum] = missColor;
          }
       	
           public void reset() {
+            Arrays.fill(blockColors, defaultColor);
+         }
+      	
+          public void display() {
             for (int i=0; i<blocks.length; i++){
-               blocks[i].setBackground(defaultColor);
+               if (blocks[i].getBackground() != blockColors[i]) {
+                  blocks[i].setBackground(blockColors[i]);
+               }
             }
          }
       	  
@@ -886,6 +908,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             int blockPixelWidth = 40;
             Dimension blockDimension = new Dimension(blockPixelWidth, blockPixelHeight);
             blocks = new JTextField[numberOfBlocks];
+            blockColors = new Color[numberOfBlocks];
+            Arrays.fill(blockColors, defaultColor);
             for (int i=0; i<numberOfBlocks; i++){
                blocks[i] = new JTextField();
                blocks[i].setEditable(false);

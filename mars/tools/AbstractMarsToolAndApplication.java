@@ -6,6 +6,7 @@
    import java.awt.event.*;
    import java.util.*;
    import java.util.List;
+   import java.util.concurrent.atomic.AtomicBoolean;
    import java.io.*;
    import mars.*;
    import mars.util.*;
@@ -76,6 +77,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// For app, is set true when "Assemble and Run" clicked, false when program terminates.
       private volatile boolean observing = false;
    
+      private static final int DISPLAY_UPDATE_DELAY = 16; // milliseconds, so about 60 updates per second
+      private final AtomicBoolean displayUpdatePending = new AtomicBoolean(false);
+      private final AtomicBoolean dataSegmentWindowStale = new AtomicBoolean(false);
+      private final javax.swing.Timer displayUpdateTimer;
+   
    	// Several structures required for stand-alone use only (not MarsTool use)
       private File mostRecentlyOpenedFile = null; 
       private Runnable interactiveGUIUpdater = new GUIUpdater();
@@ -95,6 +101,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          thisMarsApp = this;
          this.title = title;
          this.heading = heading;
+         displayUpdateTimer = new javax.swing.Timer(DISPLAY_UPDATE_DELAY,
+                new ActionListener() {
+                   public void actionPerformed(ActionEvent e) {
+                     displayUpdatePending.getAndSet(false);
+                     if (dataSegmentWindowStale.getAndSet(false)) {
+                        updateDataSegmentWindow();
+                     }
+                     updateDisplay();
+                  }
+               });
+         displayUpdateTimer.setRepeats(false);
+         // A coalescing timer drops the event if it expires again while its listener is still running.
+         displayUpdateTimer.setCoalesce(false);
       }
    
    //////////////////////////////////////////////////////////////////////////////////////
@@ -461,23 +480,51 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 * implementation of method required by Observer interface.  This method will filter out
    	 * notices originating from the MARS GUI or from direct user editing of memory or register
    	 * displays.  Only notices arising from MIPS program access are allowed in.  
-   	 * It then calls two methods to be overridden by the subclass (since they do 
-   	 * nothing by default): processMIPSUpdate() then updateDisplay().
+   	 * It then calls processMIPSUpdate() and schedules a call of updateDisplay().  Both are to
+   	 * be overridden by the subclass (since they do nothing by default).
    	 * @param resource the attached MIPS resource 
    	 * @param accessNotice AccessNotice information provided by the resource
    	 */
        public void update(Observable resource, Object accessNotice) {
          if (((AccessNotice)accessNotice).accessIsFromMIPS()) { 
             processMIPSUpdate(resource, (AccessNotice)accessNotice);
-            updateDisplay();
+            scheduleDisplayUpdate();
+         }
+      }
+   	
+   	/**
+   	 * Have updateDisplay() called soon on the event dispatch thread.  Requests made in quick 
+   	 * succession share one call.  This method may be called from any thread and does not wait.
+   	 */
+       protected final void scheduleDisplayUpdate() {
+         if (!displayUpdatePending.getAndSet(true)) {
+            displayUpdateTimer.start();
+         }
+      }
+   	
+   	/**
+   	 * Refresh the Data Segment window, if running in the MARS IDE, after the tool has written to
+   	 * MIPS memory.  This method may be called from any thread and does not wait.
+   	 */
+       protected final void updateDataSegmentWindow() {
+         if (Globals.getGui() == null) {
+            return;
+         }
+         if (!SwingUtilities.isEventDispatchThread()) {
+            dataSegmentWindowStale.set(true);
+            scheduleDisplayUpdate();
+         }
+         else if (Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getCodeHighlighting()) {
+            Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
          }
       }
    	
    	/**
    	 * Override this method to process a received notice from MIPS Observable (memory or register)
    	 * It will only be called if the notice was generated as the result of MIPS instruction execution.
-   	 * By default it does nothing. After this method is complete, the updateDisplay() method will be 
-   	 * invoked automatically.
+   	 * By default it does nothing. It is called on the simulator thread, so it must not access Swing
+   	 * components.  The updateDisplay() method will be invoked automatically afterwards on the event 
+   	 * dispatch thread, once for several notices if they arrive in quick succession.
    	 */
        protected void processMIPSUpdate(Observable resource, AccessNotice notice) {
       }
@@ -585,8 +632,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       }
    	
    	/**
-   	 * Override this method to implement updating of GUI after each MIPS instruction is executed,
-   	 * while running in "timed" mode (user specifies execution speed on the slider control).
+   	 * Override this method to show the effect of the MIPS instructions executed since it was last
+   	 * called.  It is called on the event dispatch thread.
    	 * Does nothing by default.
    	 */
        protected void updateDisplay() {

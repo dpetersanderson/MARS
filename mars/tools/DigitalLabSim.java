@@ -115,18 +115,7 @@ public class DigitalLabSim extends AbstractMarsToolAndApplication {
                     System.exit(0);
                  }
            }
-           if (Globals.getGui() != null) {
-              Runnable updateTask = () -> {
-                 if (Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getCodeHighlighting()) {
-                    Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
-                 }
-              };
-              if (SwingUtilities.isEventDispatchThread()) {
-                 updateTask.run();
-              } else {
-                 SwingUtilities.invokeLater(updateTask);
-              }
-           }
+           updateDataSegmentWindow();
         }
      }
     protected JComponent getHelpComponent() {
