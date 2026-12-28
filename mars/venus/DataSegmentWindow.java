@@ -70,9 +70,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       static final boolean USER_MODE = false;
       static final boolean KERNEL_MODE = true;
    
-      private boolean addressHighlighting = false;
+      private volatile boolean addressHighlighting = false;
       private boolean asciiDisplay = false;
       private int addressRow, addressColumn, addressRowFirstAddress;
+      private boolean tableUpdatesSuspended = false;
       private Settings settings;
    	
       int firstAddress;
@@ -255,9 +256,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          }
          // STEP 2:  Set the combo box appropriately.  This will also display the 
       	// first chunk of addresses from that segment.
-         baseAddressSelector.setSelectedIndex(desiredComboBoxIndex);
-         ((CustomComboBoxModel) baseAddressSelector.getModel()).forceComboBoxUpdate(desiredComboBoxIndex);
-         baseAddressButtons[desiredComboBoxIndex].getActionListeners()[0].actionPerformed(null);
+         tableUpdatesSuspended = true; // STEP 3 displays the chunk that is wanted
+         try {
+            baseAddressSelector.setSelectedIndex(desiredComboBoxIndex);
+            ((CustomComboBoxModel) baseAddressSelector.getModel()).forceComboBoxUpdate(desiredComboBoxIndex);
+            baseAddressButtons[desiredComboBoxIndex].getActionListeners()[0].actionPerformed(null);
+         } 
+         finally {
+            tableUpdatesSuspended = false;
+         }
       	// STEP 3:  Display memory chunk containing this address, which may be 
       	// different than the one just displayed.
          int baseAddress = displayBaseAddressArray[desiredComboBoxIndex];
@@ -498,49 +505,34 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 */
    	 
       public void updateModelForMemoryRange(int firstAddr) {
-         if (tablePanel.getComponentCount() == 0) 
+         if (tablePanel.getComponentCount() == 0 || tableUpdatesSuspended) 
             return; // ignore if no content to change
          int valueBase = getValueDisplayFormat();
          int addressBase = Globals.getGui().getMainPane().getExecutePane().getAddressDisplayBase();
          int address = firstAddr;
-         TableModel dataModel = dataTable.getModel();
          for (int row=0; row<NUMBER_OF_ROWS; row++) {
-            ((DataTableModel)dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatUnsignedInteger(address, addressBase),row,ADDRESS_COLUMN);
+            dataData[row][ADDRESS_COLUMN] = NumberDisplayBaseChooser.formatUnsignedInteger(address, addressBase);
             for (int column=1; column<NUMBER_OF_COLUMNS; column++) {
-               try {
-                  ((DataTableModel)dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(Globals.memory.getWordNoNotify(address), valueBase),row,column);
-               } 
-                  catch (AddressErrorException aee) {
-                     // Bit of a hack here.  Memory will throw an exception if you try to read directly from text segment when the
-                  	// self-modifying code setting is disabled.  This is a good thing if it is the executing MIPS program trying to
-                  	// read.  But not a good thing if it is the DataSegmentDisplay trying to read.  I'll trick Memory by 
-                  	// temporarily enabling the setting as "non persistent" so it won't write through to the registry.
-                     if (Memory.inTextSegment(address)) {
-                        int displayValue = 0;
-                        if (!Globals.getSettings().getBooleanSetting(Settings.SELF_MODIFYING_CODE_ENABLED)) {
-                           Globals.getSettings().setBooleanSettingNonPersistent(Settings.SELF_MODIFYING_CODE_ENABLED, true);
-                           try {
-                              displayValue = Globals.memory.getWordNoNotify(address);
-                           } 
-                              catch (AddressErrorException e) { 
-                              // Still got an exception?  Doesn't seem possible but if we drop through it will write default value 0.
-                              }
-                           Globals.getSettings().setBooleanSettingNonPersistent(Settings.SELF_MODIFYING_CODE_ENABLED, false);
-                        }
-                        ((DataTableModel)dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(displayValue, valueBase),row,column);
-                     } 
-							// Bug Fix: the following line of code disappeared during the release 4.4 mods, but is essential to
-							// display values of 0 for valid MIPS addresses that are outside the MARS simulated address space.  Such
-							// addresses cause an AddressErrorException.  Prior to 4.4, they performed this line of code unconditionally.  
-							// With 4.4, I added the above IF statement to work with the text segment but inadvertently removed this line!
-							// Now it becomes the "else" part, executed when not in text segment.  DPS 8-July-2014.
-                     else {
-                        ((DataTableModel)dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(0, valueBase),row,column);
-                     }
-                  }
+               dataData[row][column] = NumberDisplayBaseChooser.formatNumber(getDisplayWord(address), valueBase);
                address += BYTES_PER_VALUE;
             }
          }
+         ((DataTableModel)dataTable.getModel()).fireTableRowsUpdated(0, NUMBER_OF_ROWS-1);
+      }
+   	
+   	// Memory refuses to read a word from the text segment while self-modifying code is disabled, so
+   	// fetch the statement there.  Addresses outside the simulated address space display as 0.
+      private int getDisplayWord(int address) {
+         try {
+            if (Memory.inTextSegment(address)) {
+               ProgramStatement statement = Globals.memory.getStatementNoNotify(address);
+               return (statement == null) ? 0 : statement.getBinaryStatement();
+            }
+            return Globals.memory.getWordNoNotify(address);
+         } 
+            catch (AddressErrorException aee) {
+               return 0;
+            }
       }
    	 
    	/**
@@ -849,7 +841,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                int address = access.getAddress();
             	// Use the same highlighting technique as for Text Segment -- see
             	// AddressCellRenderer class below.
-               this.highlightCellForAddress(address);
+               DisplayUpdater.update(this, () -> highlightCellForAddress(address));
             }
          }
       }

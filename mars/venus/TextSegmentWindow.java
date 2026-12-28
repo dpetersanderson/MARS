@@ -68,6 +68,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private  boolean codeHighlighting;
       private boolean breakpointsEnabled;  // Added 31 Dec 2009
       private int highlightAddress;
+      private int highlightRow = -1;
       private TableModelListener tableModelListener;
       private boolean inDelaySlot; // Added 25 June 2007
    	
@@ -149,6 +150,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             lastLine=statement.getSourceLine();
          }
          contentPane.removeAll();
+         highlightRow = -1;
          tableModel = new TextTableModel(data);
          if (tableModelListener!=null) {
             tableModel.addTableModelListener(tableModelListener);
@@ -328,73 +330,79 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             if (access.getAccessType()==AccessNotice.WRITE) { 
                int address = access.getAddress();
                int value = access.getValue();
-               String strValue = mars.util.Binary.intToHexString(access.getValue());
-               String strBasic = modifiedCodeMarker;
-               String strSource = modifiedCodeMarker;
-            // Translate the address into table model row and modify the values in that row accordingly.
-               int row = 0;
-               try {
-                  row = findRowForAddress(address);
-               } 
-                   catch (IllegalArgumentException e) {
-                     return; // do nothing if address modified is outside the range of original program.
-                  }
-               ModifiedCode mc = executeMods.get(row);
-               if (mc==null) { // if not already modified
-                  // Not already modified and new code is same as original --> do nothing.
-                  if (tableModel.getValueAt(row, CODE_COLUMN).equals(strValue)) {
-                     return;
-                  }
-                  mc = new ModifiedCode(
-                        					row,
-                        					tableModel.getValueAt(row, CODE_COLUMN),
-                        					tableModel.getValueAt(row, BASIC_COLUMN),
-                        					tableModel.getValueAt(row, SOURCE_COLUMN)
-                        					);
-                  executeMods.put(row, mc);
-                  // make a ProgramStatement and get basic code to display in BASIC_COLUMN
-                  strBasic = new ProgramStatement(value,address).getPrintableBasicAssemblyStatement();
-               } 
-               else {
-               // If restored to original value, restore the basic and source
-               // This will be the case upon backstepping.
-                  if (mc.getCode().equals(strValue)) {
-                     strBasic = (String) mc.getBasic();
-                     strSource = (String) mc.getSource();
-                  	// remove from executeMods since we are back to original
-                     executeMods.remove(row);
-                  } 
-                  else {
-                  // make a ProgramStatement and get basic code to display in BASIC_COLUMN
-                     strBasic = new ProgramStatement(value,address).getPrintableBasicAssemblyStatement();
-                  }
-               }
-            	// For the code column, we don't want to do the following:					
-               //       tableModel.setValueAt(strValue,  row, CODE_COLUMN)
-            	// because that method will write to memory using Memory.setRawWord() which will
-            	// trigger notification to observers, which brings us back to here!!!  Infinite 
-            	// indirect recursion results.  Neither fun nor productive.  So what happens is
-            	// this: (1) change to memory cell causes setValueAt() to be automatically be
-            	// called.  (2) it updates the memory cell which in turn notifies us which invokes
-            	// the update() method - the method we're in right now.  All we need to do here is
-            	// update the table model then notify the controller/view to update its display.
-               data[row][CODE_COLUMN] = strValue;
-               tableModel.fireTableCellUpdated(row, CODE_COLUMN);
-            	// The other columns do not present a problem since they are not editable by user.
-               tableModel.setValueAt(strBasic,  row, BASIC_COLUMN);
-               tableModel.setValueAt(strSource, row, SOURCE_COLUMN);
-            	// Let's update the value displayed in the DataSegmentWindow too.  But it only observes memory while 
-            	// the MIPS program is running, and even then only in timed or step mode.  There are good reasons
-            	// for that.  So we'll pretend to be Memory observable and send it a fake memory write update.
-               try {
-                  Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow()
-                         .update(Memory.getInstance(),new MemoryAccessNotice(AccessNotice.WRITE, address, value));
-               } 
-                   catch (Exception e) {
-                  // Not sure if anything bad can happen in this sequence, but if anything does we can let it go.
-                  }
+               // Every modified address needs its own update; none may replace another.
+               DisplayUpdater.update(Arrays.asList(this, address), () -> displayModifiedCode(address, value));
             }
          }
+      }
+   
+      // Show code that has been written to the text segment by self-modifying code, by the user or by backstepping.
+       private void displayModifiedCode(int address, int value) {
+         String strValue = mars.util.Binary.intToHexString(value);
+         String strBasic = modifiedCodeMarker;
+         String strSource = modifiedCodeMarker;
+      // Translate the address into table model row and modify the values in that row accordingly.
+         int row = 0;
+         try {
+            row = findRowForAddress(address);
+         } 
+             catch (IllegalArgumentException e) {
+               return; // do nothing if address modified is outside the range of original program.
+            }
+         ModifiedCode mc = executeMods.get(row);
+         if (mc==null) { // if not already modified
+            // Not already modified and new code is same as original --> do nothing.
+            if (tableModel.getValueAt(row, CODE_COLUMN).equals(strValue)) {
+               return;
+            }
+            mc = new ModifiedCode(
+                  					row,
+                  					tableModel.getValueAt(row, CODE_COLUMN),
+                  					tableModel.getValueAt(row, BASIC_COLUMN),
+                  					tableModel.getValueAt(row, SOURCE_COLUMN)
+                  					);
+            executeMods.put(row, mc);
+            // make a ProgramStatement and get basic code to display in BASIC_COLUMN
+            strBasic = new ProgramStatement(value,address).getPrintableBasicAssemblyStatement();
+         } 
+         else {
+         // If restored to original value, restore the basic and source
+         // This will be the case upon backstepping.
+            if (mc.getCode().equals(strValue)) {
+               strBasic = (String) mc.getBasic();
+               strSource = (String) mc.getSource();
+            	// remove from executeMods since we are back to original
+               executeMods.remove(row);
+            } 
+            else {
+            // make a ProgramStatement and get basic code to display in BASIC_COLUMN
+               strBasic = new ProgramStatement(value,address).getPrintableBasicAssemblyStatement();
+            }
+         }
+      	// For the code column, we don't want to do the following:					
+         //       tableModel.setValueAt(strValue,  row, CODE_COLUMN)
+      	// because that method will write to memory using Memory.setRawWord() which will
+      	// trigger notification to observers, which brings us back to here!!!  Infinite 
+      	// indirect recursion results.  Neither fun nor productive.  So what happens is
+      	// this: (1) change to memory cell causes setValueAt() to be automatically be
+      	// called.  (2) it updates the memory cell which in turn notifies us which invokes
+      	// the update() method - the method we're in right now.  All we need to do here is
+      	// update the table model then notify the controller/view to update its display.
+         data[row][CODE_COLUMN] = strValue;
+         tableModel.fireTableCellUpdated(row, CODE_COLUMN);
+      	// The other columns do not present a problem since they are not editable by user.
+         tableModel.setValueAt(strBasic,  row, BASIC_COLUMN);
+         tableModel.setValueAt(strSource, row, SOURCE_COLUMN);
+      	// Let's update the value displayed in the DataSegmentWindow too.  But it only observes memory while 
+      	// the MIPS program is running, and even then only in timed or step mode.  There are good reasons
+      	// for that.  So we'll pretend to be Memory observable and send it a fake memory write update.
+         try {
+            Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow()
+                   .update(Memory.getInstance(),new MemoryAccessNotice(AccessNotice.WRITE, address, value));
+         } 
+             catch (Exception e) {
+            // Not sure if anything bad can happen in this sequence, but if anything does we can let it go.
+            }
       }
    
    	/**
@@ -535,11 +543,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          table.scrollRectToVisible(table.getCellRect(row, 0, true));
          this.inDelaySlot = inDelaySlot;// Added 25 June 2007
          // Trigger highlighting, which is done by the column's cell renderer.
-         // IMPLEMENTATION NOTE: Pretty crude implementation; mark all rows 
-         // as changed so assure that the previously highlighted row is 
-         // unhighlighted.  Would be better to keep track of previous row
-         // then fire two events: one for it and one for the new row.
-         table.tableChanged(new TableModelEvent(tableModel));
+         if (highlightRow >= 0) {
+            table.tableChanged(new TableModelEvent(tableModel, highlightRow));
+         }
+         highlightRow = row;
+         table.tableChanged(new TableModelEvent(tableModel, highlightRow));
          //this.inDelaySlot = false;// Added 25 June 2007
       }
    

@@ -47,7 +47,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private static JTable table;
       private static Register [] registers;
       private Object[][] tableData;
-      private boolean highlighting;
+      private volatile boolean highlighting;
       private int highlightRow;
       private ExecutePane executePane;
       private JCheckBox[] conditionFlagCheckBox;
@@ -272,9 +272,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             	// as visually distinct as changing the background color, but will do for now.
             	// Ideally, use the same highlighting technique as for Text Segment -- see
             	// AddressCellRenderer class in DataSegmentWindow.java.
-               this.highlighting = true;
-               this.highlightCellForRegister((Register)observable);
-               Globals.getGui().getRegistersPane().setSelectedComponent(this);            
+               DisplayUpdater.update(this, () -> {
+                  this.highlighting = true;
+                  this.highlightCellForRegister((Register)observable);
+                  Globals.getGui().getRegistersPane().setSelectedComponent(this);
+               });
             }
          }
       }
