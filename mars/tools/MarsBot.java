@@ -20,6 +20,7 @@
       private static final int ADDR_WHEREAREWEY = 0xffff8040;
       private static final int ADDR_MOVE = 0xffff8050;
       private MarsBotDisplay graphicArea;
+      private JFrame botFrame; // the open window, null if none
       private int MarsBotHeading = 0; // 0 --> North (up), 90 --> East (right), etc.
       private boolean MarsBotLeaveTrack = false; // true --> leave track when moving, false --> do not ...
       private double MarsBotXPosition = 0; // X pixel position of MarsBot
@@ -37,6 +38,7 @@
        private class BotRunnable implements Runnable
       {
          JPanel panel;
+         private volatile boolean closed = false;
           public BotRunnable() // constructor
          {
             final JFrame frame = new JFrame("Bot");
@@ -67,7 +69,7 @@
                   {
                       public void actionPerformed(ActionEvent e)
                      {
-                        frame.setVisible(false);
+                        frame.dispose();
                      
                      }
                   
@@ -80,8 +82,21 @@
             frame.setVisible(true);
             frame.setTitle(" This is the MarsBot");
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); // changed 12/12/09 DPS (was EXIT)
+            frame.addWindowListener(
+                   new WindowAdapter()
+                  {
+                      public void windowClosed(WindowEvent e)
+                     {
+                        closed = true;
+                        botFrame = null;
+                        MarsBotMoving = false;
+                        Globals.memory.deleteObserver(MarsBot.this);
+                     }
+                  
+                  });
             frame.setSize(GRAPHIC_WIDTH + 200, GRAPHIC_HEIGHT + 100); // TBD  SIZE
             frame.setVisible(true); // show();
+            botFrame = frame;
          
          } // end BotRunnable() constructor
       
@@ -89,7 +104,7 @@
          {
          
             double tempAngle;
-            // infinite loop: move the bot according to the current directives
+            // loop until the window is closed: move the bot according to the current directives
             // (which may be to NOT move)
             do
             {
@@ -152,7 +167,7 @@
                   }
                 
                panel.repaint(); // show new bot position
-            } while (true);
+            } while (!closed);
          
          } // end run method of BotRunnable class
       
@@ -255,6 +270,11 @@
      */
        public void action()
       {
+         if (botFrame != null)
+         {
+            botFrame.toFront();
+            return;
+         }
          BotRunnable br1 = new BotRunnable();
          Thread t1 = new Thread(br1);
          t1.start();

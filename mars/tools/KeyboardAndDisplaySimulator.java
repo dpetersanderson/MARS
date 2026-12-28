@@ -7,6 +7,7 @@
    import java.awt.*;
    import java.awt.event.*;
    import java.util.*;
+   import java.util.List;
    import mars.Globals;
    import mars.venus.RunSpeedPanel;
    import mars.mips.hardware.*;
@@ -96,6 +97,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// Should the transmitted character be displayed before the transmitter delay period?
    	// If not, hold onto it and print at the end of delay period.
       private int intWithCharacterToDisplay;
+      private final Object undisplayedLock = new Object();
+      private List<Integer> undisplayedCharacters = new ArrayList<>();
       private boolean displayAfterDelay = true;
    
    // Whether or not display position is sequential (JTextArea append)
@@ -250,7 +253,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (isReadyBitSet(TRANSMITTER_CONTROL) && notice.getAddress()==TRANSMITTER_DATA && notice.getAccessType()==AccessNotice.WRITE) {
             updateMMIOControl(TRANSMITTER_CONTROL, readyBitCleared(TRANSMITTER_CONTROL));
             intWithCharacterToDisplay = notice.getValue();
-            if (!displayAfterDelay) displayCharacter(intWithCharacterToDisplay); 
+            if (!displayAfterDelay) sendToDisplay(intWithCharacterToDisplay); 
             this.countingInstructions = true;
             this.instructionCount = 0;
             this.transmitDelayInstructionCountLimit = generateDelay();
@@ -265,7 +268,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 (Memory.inTextSegment(notice.getAddress()) || Memory.inKernelTextSegment(notice.getAddress()))) {
             this.instructionCount++;
             if (this.instructionCount >= this.transmitDelayInstructionCountLimit) {
-               if (displayAfterDelay) displayCharacter(intWithCharacterToDisplay);
+               if (displayAfterDelay) sendToDisplay(intWithCharacterToDisplay);
                this.countingInstructions = false;
                int updatedTransmitterControl =  readyBitSet(TRANSMITTER_CONTROL);
                updateMMIOControl(TRANSMITTER_CONTROL, updatedTransmitterControl);
@@ -278,6 +281,39 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                }
             }
          }
+      }
+   
+      private void sendToDisplay(int intWithCharacter) {
+         synchronized (undisplayedLock) {
+            undisplayedCharacters.add(intWithCharacter);
+         }
+      }
+   
+      /**
+   	 * Display the characters transmitted since the last update.
+   	 */
+      protected void updateDisplay() {
+         List<Integer> characters;
+         synchronized (undisplayedLock) {
+            if (undisplayedCharacters.isEmpty()) {
+               return;
+            }
+            characters = undisplayedCharacters;
+            undisplayedCharacters = new ArrayList<>();
+         }
+         StringBuilder text = new StringBuilder();
+         for (int intWithCharacter : characters) {
+            char character = (char) (intWithCharacter & 0x000000FF);
+            if (!displayRandomAccessMode && character != CLEAR_SCREEN && character != SET_CURSOR_X_Y) {
+               text.append(character);
+            } 
+            else {
+               display.append(text.toString());
+               text.setLength(0);
+               displayCharacter(intWithCharacter);
+            }
+         }
+         display.append(text.toString());
       }
    
       private static final char CLEAR_SCREEN  = 12; // ASCII Form Feed
@@ -293,10 +329,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    // Once the latter is performed, the display mode changes to random
    // access, which has repercussions for the implementation of character display.
       private void displayCharacter(int intWithCharacterToDisplay) {
-         if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater(() -> displayCharacter(intWithCharacterToDisplay));
-            return;
-         }
          char characterToDisplay = (char) (intWithCharacterToDisplay & 0x000000FF);
          if (characterToDisplay == CLEAR_SCREEN) {
             initializeDisplay(displayRandomAccessMode);
@@ -367,6 +399,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 */
       protected void reset() {
          displayRandomAccessMode = false;
+         synchronized (undisplayedLock) {
+            undisplayedCharacters.clear();
+         }
          initializeTransmitDelaySimulator();
          initializeDisplay(displayRandomAccessMode);
          keyEventAccepter.setText("");
@@ -721,18 +756,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          	// but that code was not written for event-driven update (e.g. Observer) --
          	// it was written to poll the memory cells for their values.  So we force it to do so.
          
-            if (Globals.getGui() != null) {
-               Runnable updateTask = () -> {
-                  if (Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getCodeHighlighting()) {
-                     Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
-                  }
-               };
-               if (SwingUtilities.isEventDispatchThread()) {
-                  updateTask.run();
-               } else {
-                  SwingUtilities.invokeLater(updateTask);
-               }
-            }
+            updateDataSegmentWindow();
          }
       }
    

@@ -71,6 +71,7 @@
     // Other MIPS memory locations are available to the player's use.
    
       private ScavengerHuntDisplay graphicArea;
+      private JDialog huntDialog; // the open window, null if none
       private int authenticationValue = 0;
       private boolean GameOn = false;  // MIPS programs readiness
       private static int SetWordCounter = 0;
@@ -150,6 +151,7 @@
        private class ScavengerHuntRunnable implements Runnable
       {
          JPanel panel;
+         private volatile boolean closed = false;
           public ScavengerHuntRunnable() // constructor
          {
             // final JFrame frame = new JFrame("ScavengerHunt");
@@ -188,20 +190,22 @@
             // Snippet by Pete Sanderson, 2 Nov. 2006, to be a window-closing sequence
             frame.addWindowListener(
                    new WindowAdapter() {
-                      public void windowClosing(WindowEvent e) {
-                        frame.setVisible(false);
-                        frame.dispose();
+                      public void windowClosed(WindowEvent e) {
+                        closed = true;
+                        huntDialog = null;
+                        Globals.memory.deleteObserver(ScavengerHunt.this);
                      }
                   });
          
             frame.getContentPane().add(panel);
-				frame.setLocationRelativeTo(null);
+            frame.setPreferredSize(new Dimension(GRAPHIC_WIDTH, GRAPHIC_HEIGHT)); // TBD  SIZE
             frame.pack();
+				frame.setLocationRelativeTo(null);
             frame.setVisible(true);
             frame.setTitle(" This is the ScavengerHunt");
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // TBD --- This should close only the Tool, not the entire MARS
-            frame.setPreferredSize(new Dimension(GRAPHIC_WIDTH, GRAPHIC_HEIGHT)); // TBD  SIZE
+            frame.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
             frame.setVisible(true); // show();
+            huntDialog = frame;
          
          } // end ScavengerHuntRunnable() constructor
       
@@ -210,7 +214,7 @@
          
             double tempAngle;
          
-            // infinite loop: play the Scavenger Hunt game
+            // loop until the window is closed: play the Scavenger Hunt game
             do
             {
             
@@ -228,7 +232,7 @@
                   }
             
                panel.repaint(); // show new ScavengerHunt position
-            } while (true);
+            } while (!closed);
          
          } // end run method of ScavengerHuntRunnable class
       
@@ -443,6 +447,11 @@
       
       
       
+         if (huntDialog != null)
+         {
+            huntDialog.toFront();
+            return;
+         }
          ScavengerHuntRunnable shr = new ScavengerHuntRunnable();
          Thread t1 = new Thread(shr);
          t1.start();
@@ -522,10 +531,10 @@
          
                   // No need to authenticate since administrator runs first, then
                   // this location has no effect thereafter.
-            GameOn = true;
                   // System.out.println( "ScavengerHunt.update(): Administrator wrote GAME_ON!" );
          
             initializeScavengerData();
+            GameOn = true;
          }
          else if (isWrite && address == ADDR_AUTHENTICATION)
          {

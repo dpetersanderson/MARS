@@ -49,6 +49,7 @@ implements ActionListener {
 
  //config variables
  private int PERIOD = 8;    // velocity of frames in ms
+ private final Timer time = new Timer(PERIOD, this);
  private static final int PWIDTH = 1000;     // size of this panel
  private static final int PHEIGHT = 574;
  private GraphicsConfiguration gc;
@@ -488,11 +489,15 @@ private int datapatTypeUsed;
 		
  } 
  
-//set the initial state of the variables that controls the animation, and start the timer that triggers the animation. 
- public void startAnimation(String codeInstruction){
- 	 instructionCode = codeInstruction;	 	
- 	new Timer(PERIOD, this).start();    // start timer
- 	this.repaint();
+//the timer that triggers the animation runs only while this panel is part of a window. 
+ public void addNotify(){
+ 	super.addNotify();
+ 	time.start();
+ }
+
+ public void removeNotify(){
+ 	time.stop();
+ 	super.removeNotify();
  }
  
  //initialize the image of datapath.
@@ -561,7 +566,6 @@ private int datapatTypeUsed;
 	 drawImage(g2d, datapath, 0,0,null);
 	 executeAnimation(g);
 	 counter = (counter + 1)% 100;
-	 g2d.dispose();
 	 
  } 
 

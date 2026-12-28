@@ -266,7 +266,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     * method that is called each time the MIPS simulator accesses the text segment.
     * Before an instruction is executed by the simulator, the instruction is fetched from the program memory. 
     * This memory access is observed and the corresponding instruction is decoded and categorized by the tool.
-    * According to the category the counter values are increased and the display gets updated. 
+    * According to the category the counter values are increased. 
     * 
     * @param resource the observed resource
     * @param notice signals the type of access (memory, register etc.)
@@ -300,7 +300,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                			
                   m_totalCounter ++;
                   m_counters[category] ++;
-                  updateDisplay();					
                }								
             } 
                 catch (AddressErrorException e) {			

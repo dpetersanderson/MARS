@@ -7,6 +7,7 @@ import javax.swing.*;
 import javax.swing.Timer;
 
 import mars.Globals;
+import mars.Settings;
 import mars.mips.hardware.AddressErrorException;
 import mars.mips.hardware.Coprocessor0;
 import mars.mips.hardware.Memory;
@@ -115,18 +116,7 @@ public class DigitalLabSim extends AbstractMarsToolAndApplication {
                     System.exit(0);
                  }
            }
-           if (Globals.getGui() != null) {
-              Runnable updateTask = () -> {
-                 if (Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getCodeHighlighting()) {
-                    Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
-                 }
-              };
-              if (SwingUtilities.isEventDispatchThread()) {
-                 updateTask.run();
-              } else {
-                 SwingUtilities.invokeLater(updateTask);
-              }
-           }
+           updateDataSegmentWindow();
         }
      }
     protected JComponent getHelpComponent() {
@@ -244,13 +234,15 @@ public class DigitalLabSim extends AbstractMarsToolAndApplication {
     	}
     	public void paint(Graphics g) {
     		char c='a';	
+    		char segments=aff;
+    		Color unlit = Globals.getSettings().getBooleanSetting(Settings.DARK_MODE) ? new Color(0x595959) : Color.LIGHT_GRAY;
     		while(c<='h'){			
-    			if ((aff & 0x1) == 1)
+    			if ((segments & 0x1) == 1)
     				g.setColor(Color.RED);
     			else
-    				g.setColor(Color.LIGHT_GRAY);
+    				g.setColor(unlit);
     			SwitchSegment(g,c);
-				aff = (char)(aff  >>>1);
+				segments = (char)(segments  >>>1);
 				c++;
     		}
     	}
@@ -302,18 +294,28 @@ public class DigitalLabSim extends AbstractMarsToolAndApplication {
 			button = new JButton[16];
 			for (i=0;i<16;i++){
 				button[i]= new JButton(Integer.toHexString(i)); 
-				button[i].setBackground(Color.WHITE);
 				button[i].setMargin(new Insets(10,10,10,10));
 				button[i].addMouseListener(new EcouteurClick(i));
 				this.add(button[i]);
 			}	
+			updateButtonColors();
+		}
+		private void updateButtonColors(){
+			Color released = Globals.getSettings().getBooleanSetting(Settings.DARK_MODE) ? UIManager.getColor("TextField.background") : Color.WHITE;
+			for (int i=0;i<16;i++){
+				boolean pressed = (i==KeyBoardValueButtonClick);
+				button[i].setBackground(pressed ? Color.GREEN : released);
+				button[i].setForeground(pressed ? Color.BLACK : UIManager.getColor("Button.foreground"));
+			}
+		}
+		public void updateUI(){
+			super.updateUI();
+			if (button!=null)
+				updateButtonColors();
 		}
 	    public void resetHexaKeyboard(){
-	    	int i;
 	 	   	KeyBoardValueButtonClick=-1;
-	 	   	for(i=0;i<16;i++){
-	 	   		button[i].setBackground(Color.WHITE);
-	 	   	}
+	 	   	updateButtonColors();
 	    }
 		public class EcouteurClick implements MouseListener{
 			private int buttonValue;
@@ -325,16 +327,14 @@ public class DigitalLabSim extends AbstractMarsToolAndApplication {
 			public void mousePressed(MouseEvent arg0) {}
 			public void mouseReleased(MouseEvent arg0) {}
 			public void mouseClicked(MouseEvent arg0) {
-				int i;
 				if(KeyBoardValueButtonClick!=-1){//Button already pressed -> now realease
 					KeyBoardValueButtonClick = -1;
 					updateMMIOControlAndData(OUT_ADRESS_HEXA_KEYBOARD,0);
-					for(i=0;i<16;i++) 
-						button[i].setBackground(Color.WHITE);
+					updateButtonColors();
 				}
 				else{ // new button pressed
 					KeyBoardValueButtonClick = buttonValue;
-					button[KeyBoardValueButtonClick].setBackground(Color.GREEN);
+					updateButtonColors();
 					if( KeyboardInterruptOnOff &&  (Coprocessor0.getValue(Coprocessor0.STATUS) & 2)==0){
 						mars.simulator.Simulator.externalInterruptingDevice = /*Exceptions.*/EXTERNAL_INTERRUPT_HEXA_KEYBOARD;
 					}

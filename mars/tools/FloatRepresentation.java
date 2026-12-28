@@ -71,9 +71,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private static final Font binaryDisplayFont = new Font("Courier",Font.PLAIN,18);
       private static final Font decimalDisplayFont = new Font("Courier",Font.PLAIN,18);
       private static final Color hexDisplayColor = Color.red;
-      private static final Color binaryDisplayColor = Color.black;
-      private static final Color decimalDisplayColor = Color.blue;
-      private static final String expansionFontTag = "<font size=\"+1\" face=\"Courier\" color=\"#000000\">";
+      private static final String expansionFontTag = "<font size=\"+1\" face=\"Courier\">";
       private static final String instructionFontTag = "<font size=\"+0\" face=\"Verdana, Arial, Helvetica\" color=\"#000000\">";
       private static final int exponentBias = 127;  // 32 bit floating point exponent bias
    	
@@ -170,6 +168,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 */
        public void update(Observable register, Object accessNotice) {
          if (((AccessNotice)accessNotice).getAccessType()==AccessNotice.WRITE) {
+            if (SwingUtilities.isEventDispatchThread()) {
+               updateDisplay();
+            } 
+            else {
+               scheduleDisplayUpdate();
+            }
+         }
+      }
+   
+      /**
+   	 * Show the value of the "attached" register, if any.
+   	 */
+       protected void updateDisplay() {
+         if (attachedRegister != null) {
             updateDisplays(new FlavorsOfFloat().buildOneFromInt(attachedRegister.getValue()));
          }
       }
@@ -222,7 +234,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       
          binarySignDisplay = new JTextField(defaultBinarySign, maxLengthBinarySign+1);     	     	
          binarySignDisplay.setFont(binaryDisplayFont);
-         binarySignDisplay.setForeground(binaryDisplayColor);
          binarySignDisplay.setHorizontalAlignment(JTextField.RIGHT);
          binarySignDisplay.setToolTipText("The sign bit");
          binarySignDisplay.setEditable(true);
@@ -230,7 +241,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       
          binaryExponentDisplay = new JTextField(defaultBinaryExponent, maxLengthBinaryExponent+1);      	
          binaryExponentDisplay.setFont(binaryDisplayFont);
-         binaryExponentDisplay.setForeground(binaryDisplayColor);
          binaryExponentDisplay.setHorizontalAlignment(JTextField.RIGHT);
          binaryExponentDisplay.setToolTipText(""+maxLengthBinaryExponent+"-bit exponent");
          binaryExponentDisplay.setEditable(true);
@@ -238,7 +248,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       
          binaryFractionDisplay = new BinaryFractionDisplayTextField(defaultBinaryFraction, maxLengthBinaryFraction+1);       	
          binaryFractionDisplay.setFont(binaryDisplayFont);
-         binaryFractionDisplay.setForeground(binaryDisplayColor);
          binaryFractionDisplay.setHorizontalAlignment(JTextField.RIGHT);
          binaryFractionDisplay.setToolTipText(""+maxLengthBinaryFraction+"-bit fraction");
          binaryFractionDisplay.setEditable(true);
@@ -284,9 +293,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          leftPanel.add(expansionDisplayBox);
       	      	
       	// Editable display for decimal version of float value.
-         decimalDisplay = new JTextField(defaultDecimal, maxLengthDecimal+1);     	
+         decimalDisplay = 
+                new JTextField(defaultDecimal, maxLengthDecimal+1) {
+                   public void updateUI() {
+                     super.updateUI();
+                     boolean darkMode = Globals.getSettings().getBooleanSetting(Settings.DARK_MODE);
+                     setForeground(darkMode ? new Color(0x5C9DFF) : Color.blue);
+                  }
+               };
          decimalDisplay.setFont(decimalDisplayFont);
-         decimalDisplay.setForeground(decimalDisplayColor);
          decimalDisplay.setHorizontalAlignment(JTextField.RIGHT);
          decimalDisplay.setToolTipText("Decimal floating point value");
          decimalDisplay.setMargin(new Insets(0,0,0,0));
@@ -304,27 +319,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          JPanel place3 = new JPanel(rightPanelLayout);
          JPanel place4 = new JPanel(rightPanelLayout);
       	
-         JEditorPane hexExplain = new JEditorPane("text/html",expansionFontTag+"&lt;&nbsp;&nbsp;Hexadecimal representation"+"</font>");
-         hexExplain.setEditable(false);
-         hexExplain.setFocusable(false);
-         hexExplain.setForeground(Color.black);
-         hexExplain.setBackground(place1.getBackground());
-         JEditorPane hexToBinExplain = new JEditorPane("text/html",expansionFontTag+"&lt;&nbsp;&nbsp;Each hex digit represents 4 bits"+"</font>");
-         hexToBinExplain.setEditable(false);
-         hexToBinExplain.setFocusable(false);
-         hexToBinExplain.setBackground(place2.getBackground());
-         JEditorPane binExplain = new JEditorPane("text/html",expansionFontTag+"&lt;&nbsp;&nbsp;Binary representation"+"</font>");
-         binExplain.setEditable(false);
-         binExplain.setFocusable(false);
-         binExplain.setBackground(place3.getBackground());
-         JEditorPane binToDecExplain = new JEditorPane("text/html",expansionFontTag+"&lt;&nbsp;&nbsp;Binary-to-decimal conversion"+"</font>");
-         binToDecExplain.setEditable(false);
-         binToDecExplain.setFocusable(false);
-         binToDecExplain.setBackground(place4.getBackground());
-         place1.add(hexExplain);	
-         place2.add(hexToBinExplain);
-         place3.add(binExplain);
-         place4.add(binToDecExplain);
+         place1.add(createExplanation("Hexadecimal representation"));	
+         place2.add(createExplanation("Each hex digit represents 4 bits"));
+         place3.add(createExplanation("Binary representation"));
+         place4.add(createExplanation("Binary-to-decimal conversion"));
          //################  4 Grid Rows :  Explanations #########################
          rightPanel.add(place1);
          rightPanel.add(place2);
@@ -383,6 +381,18 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          mainPanel.add(registerPanel);      	
          return mainPanel;
       } // end of buildDisplayArea()
+   
+   
+       private JEditorPane createExplanation(String text) {
+         JEditorPane explanation = new JEditorPane("text/html",expansionFontTag+"&lt;&nbsp;&nbsp;"+text+"</font>");
+         explanation.setEditable(false);
+         explanation.setFocusable(false);
+         explanation.setOpaque(false);
+      	// Take text color, and with it font size, from the component rather than HTML defaults (always black).
+         explanation.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+         explanation.setFont(explanation.getFont().deriveFont(14f));
+         return explanation;
+      }
    
    
    	// If display is attached to a register then update the register value.

@@ -27,7 +27,7 @@ public class FunctionUnitVisualization extends JFrame {
 	 */
 	public FunctionUnitVisualization(String instruction, int functionalUnit) {
 		this.instruction = instruction;
-		//setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		setBounds(100, 100, 840, 575);
 		contentPane = new JPanel();
 		contentPane.setBorder(new EmptyBorder(5, 5, 5, 5));
@@ -37,20 +37,17 @@ public class FunctionUnitVisualization extends JFrame {
 			currentUnit = register;
 			UnitAnimation reg = new UnitAnimation(instruction, register);
 			contentPane.add(reg);
-			reg.startAnimation(instruction);
 		}
 		else if(functionalUnit == control){
 			currentUnit = control;
 			UnitAnimation reg = new UnitAnimation(instruction, control);
 			contentPane.add(reg);
-			reg.startAnimation(instruction);
 		}
 		
 		else if(functionalUnit == aluControl){
 			currentUnit = aluControl;
 			UnitAnimation reg = new UnitAnimation(instruction, aluControl);
 			contentPane.add(reg);
-			reg.startAnimation(instruction);
 		}
 		
 	}
