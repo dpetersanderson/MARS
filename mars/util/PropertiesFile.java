@@ -52,8 +52,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    
        public static Properties loadPropertiesFromFile(String file) {
          Properties properties = new Properties();
-         try {
-            InputStream is = PropertiesFile.class.getResourceAsStream("/"+file+".properties");
+         try (InputStream is = PropertiesFile.class.getResourceAsStream("/"+file+".properties")) {
             properties.load(is);
          } 
              catch (IOException ioe) { } // If it doesn't work, properties will be empty

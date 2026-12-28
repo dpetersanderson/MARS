@@ -213,11 +213,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          this.filename = file;
          this.sourceList = new ArrayList<>();
          ErrorList errors = null;
-         BufferedReader inputFile;
          String line;
          int lengthSoFar = 0;
-         try {
-            inputFile = new BufferedReader(new FileReader(file));
+         try (BufferedReader inputFile = new BufferedReader(new FileReader(file))) {
             line = inputFile.readLine();
             while (line != null) {
                sourceList.add(line);
