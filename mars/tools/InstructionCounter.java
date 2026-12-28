@@ -209,9 +209,10 @@ public class InstructionCounter extends AbstractMarsToolAndApplication {
 		int a = m.getAddress();
 		if (a == lastAddress) return;
 		lastAddress = a;
-		counter++;
 		try {
-			ProgramStatement stmt = Memory.getInstance().getStatement(a);
+			ProgramStatement stmt = Memory.getInstance().getStatementNoNotify(a);
+			if (stmt == null || stmt.getInstruction() == null) return;
+			counter++;
 			BasicInstruction instr = (BasicInstruction) stmt.getInstruction();
 			BasicInstructionFormat format = instr.getInstructionFormat();
 			if (format == BasicInstructionFormat.R_FORMAT)
