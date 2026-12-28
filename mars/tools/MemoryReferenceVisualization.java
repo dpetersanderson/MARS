@@ -58,7 +58,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// Some GUI settings
       private EmptyBorder emptyBorder = new EmptyBorder(4,4,4,4);
       private Font countFonts = new Font("Times", Font.BOLD,12);
-      private Color backgroundColor = Color.WHITE;
+      private Color backgroundColor; // depends on the theme in use when the tool is opened
    	
    	// Values for Combo Boxes
    	
@@ -184,6 +184,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 *  @return the GUI component containing these two areas
    	 */
        protected JComponent buildMainDisplayArea() {
+         backgroundColor = UIManager.getColor("TextField.background");
          results = new JPanel();
          results.add(buildOrganizationArea());
          results.add(buildVisualizationArea());

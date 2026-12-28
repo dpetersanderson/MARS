@@ -67,7 +67,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// Some GUI settings
       private EmptyBorder emptyBorder = new EmptyBorder(4,4,4,4);
       private Font countFonts = new Font("Times", Font.BOLD,12);
-      private Color backgroundColor = Color.WHITE;
+      private Color backgroundColor; // depends on the theme in use when the tool is opened
    	
    	// Values for Combo Boxes
       private int[] cacheBlockSizeChoicesInt, cacheBlockCountChoicesInt;
@@ -141,6 +141,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 *  @return the GUI component containing these three areas
    	 */
        protected JComponent buildMainDisplayArea() {
+         backgroundColor = UIManager.getColor("TextField.background");
       	// OVERALL STRUCTURE OF MAIN UI (CENTER)
          Box results = Box.createVerticalBox();
          results.add(buildOrganizationArea());
@@ -162,13 +163,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 						   debug = e.getStateChange() == ItemEvent.SELECTED;
 							resetLogDisplay();
 							logText.setEnabled(debug);
-							logText.setBackground( debug ? Color.WHITE : logPanel.getBackground() );
+							logText.setBackground( debug ? UIManager.getColor("TextArea.background") : logPanel.getBackground() );
                   }
                });
 			logPanel.add(logShow);
          logText = new JTextArea(5,70);
 			logText.setEnabled(debug);
-			logText.setBackground( debug ? Color.WHITE : logPanel.getBackground() );
+			logText.setBackground( debug ? UIManager.getColor("TextArea.background") : logPanel.getBackground() );
 			logText.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 			logText.setToolTipText("Displays cache activity log if enabled");
          logScroll = new JScrollPane(logText,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
