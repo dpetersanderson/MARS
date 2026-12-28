@@ -389,8 +389,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (jarName==null) {
             return nameList;
          }
-         try {
-            ZipFile zf = new ZipFile(new File(jarName));
+         try (ZipFile zf = new ZipFile(new File(jarName))) {
             Enumeration<? extends ZipEntry> list = zf.entries();
             while (list.hasMoreElements()) {
                ZipEntry ze = list.nextElement();

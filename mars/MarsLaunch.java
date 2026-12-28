@@ -206,12 +206,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                continue;
             }
             try {
-               int highAddress = Globals.memory.getAddressOfFirstNull(segInfo[0].intValue(), segInfo[1].intValue())- Memory.WORD_LENGTH_BYTES;
-               if (highAddress < segInfo[0].intValue()) {
+               int firstNullAddress = Globals.memory.getAddressOfFirstNull(segInfo[0].intValue(), segInfo[1].intValue());
+               if (firstNullAddress == segInfo[0].intValue()) {
                   out.println("This segment has not been written to, there is nothing to dump.");
                   continue;
                } 
-               format.dumpMemoryRange(file, segInfo[0].intValue(), highAddress); 
+               format.dumpMemoryRange(file, segInfo[0].intValue(), firstNullAddress - Memory.WORD_LENGTH_BYTES); 
             } 
                catch (FileNotFoundException e) {
                   out.println("Error while attempting to save dump, file " + file + " was not found!");
@@ -303,6 +303,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                continue;
             } 
             if (args[i].toLowerCase().equals("mc")) {
+               if (args.length <= (i+1)) {
+                  out.println("Memory configuration command line argument requires a configuration name.");
+                  argsOK = false;
+                  continue;
+               }
                String configName = args[++i];
                MemoryConfiguration config = MemoryConfigurations.getConfigurationByName(configName);
                if (config == null) {

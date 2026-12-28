@@ -44,15 +44,22 @@
                   while (string.length() < 8) {
                      string = '0' + string;
                   }
-                  String addr = Integer.toHexString(address-firstAddress);
+                  int offset = address-firstAddress;
+                  if (offset != 0 && (offset & 0xFFFF) == 0) {
+                     // Data records hold 16-bit addresses.  Extended linear address record gives upper half.
+                     int upper = offset >>> 16;
+                     int upperChksum = 0xFF & -(2 + 4 + (upper >> 8) + (0xFF & upper));
+                     out.println(String.format(":02000004%04X%02X", upper, upperChksum));
+                  }
+                  String addr = Integer.toHexString(0xFFFF & offset);
                   while (addr.length() < 4) {
                      addr = '0' + addr;
                   }
                   String chksum;
                   int tmp_chksum = 0;
                   tmp_chksum += 4;
-                  tmp_chksum += 0xFF & (address-firstAddress);
-                  tmp_chksum += 0xFF & ((address-firstAddress)>>8);
+                  tmp_chksum += 0xFF & offset;
+                  tmp_chksum += 0xFF & (offset>>8);
                   tmp_chksum += 0xFF & temp.intValue();
                   tmp_chksum += 0xFF & (temp.intValue()>>8);
                   tmp_chksum += 0xFF & (temp.intValue()>>16);

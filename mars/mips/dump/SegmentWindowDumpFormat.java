@@ -94,10 +94,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   if (offset % 8 == 0) {
                      string = ((hexAddresses) ? Binary.intToHexString(address) : Binary.unsignedIntToIntString(address))  + "    ";
                   }
-                  offset++;
                   Integer temp = Globals.memory.getRawWordOrNull(address);
                   if (temp == null) 
                      break;
+                  offset++;
                   string += ((hexValues) 
                              ? Binary.intToHexString(temp.intValue()) 
                      		  : ("           "+temp).substring(temp.toString().length()) 
@@ -107,6 +107,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      string = "";
                   }
                }
+               if (offset % 8 != 0) {
+                  out.println(string);
+               }
             } 
             finally { 
                out.close(); 
@@ -115,6 +118,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          }
       	
          if (!Memory.inTextSegment(firstAddress)) {
+            out.close();
             return;
          }
       	// If address in text segment, print in same format as Text Segment Window
