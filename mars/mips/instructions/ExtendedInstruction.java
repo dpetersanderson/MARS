@@ -196,7 +196,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        * <LI>LHPAPm (m=1,2,3,4) is similar to LHPA except value m is added along with immediate before taking high order 16.
        * <LI>LHL means substitute high order 16 bits from label address in token 2 of "la" (load address) source statement.
        * <LI>LAB means substitute textual label from last token of source statement.  Used for various branches.
-       * <LI>S32 means substitute the result of subtracting the constant value in last token from 32.  Used by "ror", "rol".
+       * <LI>S32 means substitute the result of subtracting the constant value in last token from 32, modulo 32.  Used by "ror", "rol".
    	 * <LI>DBNOP means Delayed Branching NOP - generate a "nop" instruction but only if delayed branching is enabled. Added in 3.4.1 release.
        * <LI>BROFFnm means substitute n if delayed branching is NOT enabled otherwise substitute m.  n and m are single digit numbers indicating constant branch offset (in words).  Added in 3.4.1 release.
    	 * </UL>
@@ -540,7 +540,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 catch (NumberFormatException e) {
                	 // this won't happen...
                }
-            instruction = substitute(instruction,"S32",Integer.toString(32-val));
+            instruction = substitute(instruction,"S32",Integer.toString((32-val) & 31));
          }
 
       	// substitute label if necessary
