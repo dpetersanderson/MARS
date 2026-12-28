@@ -55,7 +55,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private String currentDirectoryPath;
       private JLabel caretPositionLabel;
       private JCheckBox showLineNumbers;
-      private JLabel lineNumbers;
+      private LineNumbers lineNumbers;
       private static int count = 0;
       private boolean isCompoundEdit = false;
       private CompoundEdit compoundEdit;
@@ -74,7 +74,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       	// We want to be notified of editor font changes! See update() below.
          Globals.getSettings().addObserver(this);
          this.fileStatus = new FileStatus();      
-         lineNumbers = new JLabel();
+         lineNumbers = new LineNumbers();
       
          if (Globals.getSettings().getBooleanSetting(Settings.GENERIC_TEXT_EDITOR)) {
             this.sourceCode = new GenericTextArea(this, lineNumbers);
@@ -97,7 +97,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                         setFileStatus(FileStatus.NOT_EDITED); 
                         FileStatus.set(FileStatus.NOT_EDITED);
                         if (showingLineNumbers()) {
-                           lineNumbers.setText(getLineNumbersList(sourceCode.getDocument()));
+                           lineNumbers.setLineCount(getDocumentLineCount());
                         }
                         return;
                      } 
@@ -129,7 +129,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      Globals.getGui().getMainPane().getExecutePane().clearPane(); // DPS 9-Aug-2011
                   	
                      if (showingLineNumbers()) {
-                        lineNumbers.setText(getLineNumbersList(sourceCode.getDocument()));
+                        lineNumbers.setLineCount(getDocumentLineCount());
                      }
                   }
                   public void removeUpdate(DocumentEvent evt) {
@@ -149,8 +149,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          this.setSourceCode("",false);
            
          lineNumbers.setFont(getLineNumberFont(sourceCode.getFont()));
-         lineNumbers.setVerticalAlignment(JLabel.TOP);
-         lineNumbers.setText("");
          lineNumbers.setVisible(true);
       	
       	// Listener fires when "Show Line Numbers" check box is clicked.
@@ -158,11 +156,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                new ItemListener() {
                   public void itemStateChanged(ItemEvent e) {
                      if (showLineNumbers.isSelected()) {
-                        lineNumbers.setText(getLineNumbersList(sourceCode.getDocument()));
+                        lineNumbers.setLineCount(getDocumentLineCount());
                         lineNumbers.setVisible(true);
                      } 
                      else {
-                        lineNumbers.setText("");
+                        lineNumbers.setLineCount(0);
                         lineNumbers.setVisible(false);
                      }
                      sourceCode.revalidate(); // added 16 Jan 2012 to assure label redrawn.
@@ -205,28 +203,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          sourceCode.discardAllUndoableEdits();
       }
    
-   	/** Form string with source code line numbers.
-   	 * Resulting string is HTML, for which JLabel will happily honor <br> to do
-   	 * multiline label (it ignores '\n').  The line number list is a JLabel with
-   	 * one line number per line.
-   	 */
-      private static final String spaces = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
-      public String getLineNumbersList(javax.swing.text.Document doc) {
-         StringBuffer lineNumberList = new StringBuffer("<html>");
-         int lineCount = doc.getDefaultRootElement().getElementCount(); //this.getSourceLineCount();
-         int digits = Integer.toString(lineCount).length();
-         for (int i=1; i<=lineCount;i++) {
-            String lineStr = Integer.toString(i);
-            int leadingSpaces = digits-lineStr.length();
-            if (leadingSpaces == 0) {
-               lineNumberList.append(lineStr+"&nbsp;<br>");
-            } 
-            else {
-               lineNumberList.append(spaces.substring(0,leadingSpaces*6)+lineStr+"&nbsp;<br>");
-            }
-         }
-         lineNumberList.append("<br></html>");
-         return lineNumberList.toString();
+   	// Number of lines in the editor, including an empty one after a final newline.
+      private int getDocumentLineCount() {
+         return sourceCode.getDocument().getDefaultRootElement().getElementCount();
       }
    
    
@@ -462,19 +441,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  */
       private static final char newline = '\n';
       public Point convertStreamPositionToLineColumn(int position) {
-         String textStream = sourceCode.getText();
-         int line = 1;
-         int column = 1;
-         for (int i=0; i<position; i++) {
-            if (textStream.charAt(i) == newline) {
-               line++;
-               column=1;
-            } 
-            else {
-               column++;
-            }
-         }
-         return new Point(column,line);
+         javax.swing.text.Element lines = sourceCode.getDocument().getDefaultRootElement();
+         int line = lines.getElementIndex(position);
+         return new Point(position - lines.getElement(line).getStartOffset() + 1, line + 1);
       }
    	
      	 /**
