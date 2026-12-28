@@ -162,7 +162,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 *  "Assemble and Run" button on a Mars-based app.
    	 */
        protected void addAsObserver() {
-         int highAddress = baseAddress+theGrid.getRows()*theGrid.getColumns()*Memory.WORD_LENGTH_BYTES*wordsPerUnit;
+         // Range includes the word at the high address so stop at the last word displayed
+         int highAddress = baseAddress+theGrid.getRows()*theGrid.getColumns()*Memory.WORD_LENGTH_BYTES*wordsPerUnit
+                           - Memory.WORD_LENGTH_BYTES;
       	// Special case: baseAddress<0 means we're in kernel memory (0x80000000 and up) and most likely
       	// in memory map address space (0xffff0000 and up).  In this case, we need to make sure the high address
       	// does not drop off the high end of 32 bit address space.  Highest allowable word address is 0xfffffffc,
@@ -780,7 +782,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       
       	// Returns value in given grid element; -1 if row or column is out of range.			
           private int getElement(int row, int column) {
-            return (row>=0 && row<=rows && column>=0 && column<=columns) ? grid[row][column] : -1;			
+            return (row>=0 && row<rows && column>=0 && column<columns) ? grid[row][column] : -1;
          }
       
       	// Returns value in given grid element without doing any row/column index checking.
@@ -793,7 +795,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       	// Increment the given grid element and return incremented value.
       	// Returns -1 if row or column is out of range.
           private int incrementElement(int row, int column) {
-            return (row>=0 && row<=rows && column>=0 && column<=columns) ? ++grid[row][column] : -1;
+            return (row>=0 && row<rows && column>=0 && column<columns) ? ++grid[row][column] : -1;
          }
       	
       	// Just set all grid elements to 0.
