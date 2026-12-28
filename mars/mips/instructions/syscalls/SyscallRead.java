@@ -55,14 +55,18 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    */
        public void simulate(ProgramStatement statement) throws ProcessingException {
          int byteAddress = RegisterFile.getValue(5); // destination of characters read from file
-         byte b = 0;
          int index = 0;
-         byte myBuffer[] = new byte[RegisterFile.getValue(6)]; // specified length
+         int reqLength = RegisterFile.getValue(6); // user-requested length
+         if (reqLength < 0) {
+            RegisterFile.updateRegister(2, -1);
+            return;
+         }
+         byte myBuffer[] = new byte[reqLength]; // specified length
          // Call to SystemIO.xxxx.read(xxx,xxx,xxx)  returns actual length
          int retLength = SystemIO.readFromFile(
                                  RegisterFile.getValue(4), // fd
                                  myBuffer, // buffer
-                                 RegisterFile.getValue(6)); // length
+                                 reqLength); // length
          RegisterFile.updateRegister(2, retLength); // set returned value in register
 
          // Getting rid of processing exception.  It is the responsibility of the

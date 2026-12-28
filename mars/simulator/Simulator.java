@@ -238,8 +238,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       	 * @param actor the Swing component responsible for this call.  
       	 */
           public void setStop(AbstractAction actor) {
+            stopper = actor; // before stop, because finished() uses it
             stop = true;
-            stopper = actor;
          }
       	
       
@@ -331,6 +331,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             	// lock variable, then full (albeit heavy-handed) protection of MIPS memory and 
             	// registers is assured.  Not as critical for reading from those resources.
                synchronized (Globals.memoryAndRegistersLock) {
+                  boolean backStepping = Globals.getSettings().getBackSteppingEnabled();
+                  if (backStepping) {
+                     Globals.program.getBackStepper().beginInstruction(pc);
+                  }
                   try {                      
                      if (Simulator.externalInterruptingDevice != NO_DEVICE) {
                         int deviceInterruptCode = externalInterruptingDevice;
@@ -347,8 +351,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      instruction.getSimulationCode().simulate(statement);
                   	
                   	// IF statement added 7/26/06 (explanation above)
-                     if (Globals.getSettings().getBackSteppingEnabled()) {
-                        Globals.program.getBackStepper().addDoNothing(pc);
+                     if (backStepping) {
+                        Globals.program.getBackStepper().addDoNothing();
                      }
                   } 
                       catch (ProcessingException pe) {
@@ -509,7 +513,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   ((RunGoAction)starter).paused(done,constructReturnReason,pe);
                } 
                else {
-                  String stopperName = (String) stopper.getValue(AbstractAction.NAME);
+                  // There is no stopper after reaching the step limit or stopExecution(null). 
+                  String stopperName = (stopper == null) ? "Stop" : (String) stopper.getValue(AbstractAction.NAME);
                   if ("Pause".equals(stopperName)) {
                      ((RunGoAction)starter).paused(done,constructReturnReason,pe);
                   }

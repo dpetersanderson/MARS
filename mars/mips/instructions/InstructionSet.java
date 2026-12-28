@@ -1892,13 +1892,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
                   	// DPS 27-July-2010: Since MARS does not simulate the FSCR, I will take the default
                   	// action of setting the result to 2^31-1, if the value is outside the 32 bit range.
-                     int ceiling = (int) Math.ceil(doubleValue);
-                     if ( Double.isNaN(doubleValue) 
-                          || Double.isInfinite(doubleValue)
-                          || doubleValue < (double) Integer.MIN_VALUE 
-                     	  || doubleValue > (double) Integer.MAX_VALUE ) {
-                        ceiling = Integer.MAX_VALUE;
-                     } 
+                     int ceiling = toWord(Math.ceil(doubleValue));
                      Coprocessor1.updateRegister(operands[0], ceiling);
                   }
                }));
@@ -1920,32 +1914,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      }
                      double doubleValue = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
-                     int below=0, above=0; 
-                     int round = (int) Math.round(doubleValue);
-                  	// See comments in round.w.s above concerning FSCR...  
-                     if ( Double.isNaN(doubleValue) 
-                          || Double.isInfinite(doubleValue)
-                          || doubleValue < (double) Integer.MIN_VALUE 
-                     	  || doubleValue > (double) Integer.MAX_VALUE ) {
-                        round = Integer.MAX_VALUE;
-                     } 
-                     else {
-                        Double doubleObj = Double.valueOf(doubleValue);
-                        // If we are EXACTLY in the middle, then round to even!  To determine this,
-                        // find next higher integer and next lower integer, then see if distances 
-                        // are exactly equal.
-                        if (doubleValue < 0.0) {
-                           above = doubleObj.intValue(); // truncates
-                           below = above - 1;
-                        } 
-                        else {
-                           below = doubleObj.intValue(); // truncates
-                           above = below + 1;
-                        }
-                        if (doubleValue - below == above - doubleValue) { // exactly in the middle?
-                           round = (above%2 == 0) ? above : below;
-                        }
-                     }
+                     int round = toWord(Math.rint(doubleValue));
                      Coprocessor1.updateRegister(operands[0], round);
                   }
                }));
@@ -1966,13 +1935,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
                   	// DPS 27-July-2010: Since MARS does not simulate the FSCR, I will take the default
                   	// action of setting the result to 2^31-1, if the value is outside the 32 bit range.
-                     int truncate = (int) doubleValue; // Typecasting will round toward zero, the correct action.
-                     if ( Double.isNaN(doubleValue) 
-                          || Double.isInfinite(doubleValue)
-                          || doubleValue < (double) Integer.MIN_VALUE 
-                     	  || doubleValue > (double) Integer.MAX_VALUE ) {
-                        truncate = Integer.MAX_VALUE;
-                     } 
+                     int truncate = toWord((doubleValue < 0) ? Math.ceil(doubleValue) : Math.floor(doubleValue));
                      Coprocessor1.updateRegister(operands[0], truncate);
                   }
                }));
@@ -2399,7 +2362,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                }));
          instructionList.add(
                 new BasicInstruction("cvt.w.d $f1,$f2",
-            	 "Convert from double precision to word : Set $f1 to 32-bit integer equivalent of double precision value in $f2",
+            	 "Convert from double precision to word : Set $f1 to double precision value in $f2 rounded to nearest 32-bit integer (ties to even)",
                 BasicInstructionFormat.R_FORMAT,
                 "010001 10001 00000 sssss fffff 100100",
                 new SimulationCode()
@@ -2413,12 +2376,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      }
                      double val = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
-                     Coprocessor1.updateRegister(operands[0], (int) val);
+                     Coprocessor1.updateRegister(operands[0], toWord(Math.rint(val)));
                   }
                }));
          instructionList.add(
                 new BasicInstruction("cvt.w.s $f0,$f1",
-            	 "Convert from single precision to word : Set $f0 to 32-bit integer equivalent of single precision value in $f1",
+            	 "Convert from single precision to word : Set $f0 to single precision value in $f1 rounded to nearest 32-bit integer (ties to even)",
                 BasicInstructionFormat.R_FORMAT,
                 "010001 10000 00000 sssss fffff 100100",
                 new SimulationCode()
@@ -2428,7 +2391,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      int[] operands = statement.getOperands();
                   	// convert single precision in $f1 to integer stored in $f0
                      Coprocessor1.updateRegister(operands[0], 
-                             (int)Float.intBitsToFloat(Coprocessor1.getValue(operands[1])));
+                             toWord(Math.rint(Float.intBitsToFloat(Coprocessor1.getValue(operands[1])))));
                   }
                }));
          instructionList.add(
@@ -3250,6 +3213,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
               number + " ", Exceptions.SYSCALL_EXCEPTION);
       }
    	
+       // MIPS32 default result for an invalid conversion (NaN, infinity, out of range) is 2^31-1.
+       private static int toWord(double integralValue) {
+         return (integralValue >= Integer.MIN_VALUE && integralValue <= Integer.MAX_VALUE)
+               ? (int) integralValue : Integer.MAX_VALUE;
+      }
+
    	/*
    	 * Method to process a successful branch condition.  DO NOT USE WITH JUMP
    	 * INSTRUCTIONS!  The branch operand is a relative displacement in words

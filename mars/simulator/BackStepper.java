@@ -60,6 +60,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
       private boolean engaged;
       private BackstepStack backSteps;
+   
+      // Describe the instruction being simulated.  Used by the simulator thread only, except that
+      // other threads compare themselves to simulatorThread and may read instructionNumber.
+      private Thread simulatorThread;
+      private int instructionNumber;
+      private int instructionPC;
+      private boolean instructionInDelaySlot;
+      private int instructionBranchTarget;
+      private boolean instructionRecorded;
    	
    	// One can argue using java.util.Stack, given its clumsy implementation.
    	// A homegrown linked implementation will be more streamlined, but
@@ -123,21 +132,22 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 // all store their result in register pairs which results in two store operations.  
    	 // Both must be undone transparently, so we need to detect that multiple steps happen
    	 // together and carry out all of them here.  
-   	 // Use a do-while loop based on the backstep's program statement reference.
+   	 // Use a do-while loop based on the number of the instruction that the backstep belongs to.
    	 
        public void backStep() {
          if (engaged && !backSteps.empty()) {
-            ProgramStatement statement = backSteps.peek().ps;
+            int instruction = backSteps.peek().instruction;
             engaged = false; // GOTTA DO THIS SO METHOD CALL IN SWITCH WILL NOT RESULT IN NEW ACTION ON STACK!
             do {
                BackStep step = backSteps.pop();
             /*
             	System.out.println("backstep POP: action "+step.action+" pc "+mars.util.Binary.intToHexString(step.pc)+
-            	                   " source "+((step.ps==null)? "none":step.ps.getSource())+
+            	                   " instruction "+step.instruction+
             							 " parm1 "+step.param1+" parm2 "+step.param2);
             */
                if (step.pc != NOT_PC_VALUE) {
                   RegisterFile.setProgramCounter(step.pc);
+                  DelayedBranch.restore(step.inDelaySlot, step.branchTarget);
                }
                try {
                   switch (step.action) {
@@ -180,19 +190,34 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      System.out.println("Internal MARS error: address exception while back-stepping.");
                      System.exit(0);
                   }
-            } while (!backSteps.empty() && statement == backSteps.peek().ps);
+            } while (!backSteps.empty() && instruction == backSteps.peek().instruction);
             engaged = true;  // RESET IT (was disabled at top of loop -- see comment)
          }
       }
   
      
-      /* Convenience method called below to get program counter value.  If it needs to be
-   	 * be modified (e.g. to subtract 4) that can be done here in one place.
-   	 */
-   	 
-       private int pc() {
-       // PC incremented prior to instruction simulation, so need to adjust for that.
-         return RegisterFile.getProgramCounter()-Instruction.INSTRUCTION_LENGTH;
+       /**
+   	  * Mark the start of the simulated execution of an instruction.  Every "back step" added by the 
+   	  * calling thread belongs to this instruction, and will be undone together, until the next call.
+   	  * @param pc address of the instruction
+   	  */
+       public void beginInstruction(int pc) {
+         simulatorThread = Thread.currentThread();
+         instructionNumber++;
+         instructionPC = pc;
+         instructionInDelaySlot = DelayedBranch.isTriggered();
+         instructionBranchTarget = DelayedBranch.getBranchTargetAddress();
+         instructionRecorded = false;
+      }
+   
+       private void add(int action, int param1, int param2) {
+         if (Thread.currentThread() == simulatorThread) {
+            instructionRecorded = true;
+            backSteps.push(action, param1, param2);
+         } 
+         else {
+            backSteps.pushExternal(action, param1, param2);
+         }
       }
    
        /**
@@ -203,7 +228,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addMemoryRestoreRawWord(int address, int value) {
-         backSteps.push(MEMORY_RESTORE_RAW_WORD, pc(), address, value);
+         add(MEMORY_RESTORE_RAW_WORD, address, value);
          return value;
       }   
    	
@@ -215,7 +240,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addMemoryRestoreWord(int address, int value) {
-         backSteps.push(MEMORY_RESTORE_WORD, pc(), address, value);
+         add(MEMORY_RESTORE_WORD, address, value);
          return value;
       }   
    
@@ -227,7 +252,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addMemoryRestoreHalf(int address, int value) {
-         backSteps.push(MEMORY_RESTORE_HALF, pc(), address, value);
+         add(MEMORY_RESTORE_HALF, address, value);
          return value;
       }
    
@@ -239,7 +264,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addMemoryRestoreByte(int address, int value) {
-         backSteps.push(MEMORY_RESTORE_BYTE, pc(), address, value);
+         add(MEMORY_RESTORE_BYTE, address, value);
          return value;
       }   
    
@@ -251,7 +276,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addRegisterFileRestore(int register, int value) {
-         backSteps.push(REGISTER_RESTORE, pc(), register, value);
+         add(REGISTER_RESTORE, register, value);
          return value;
       } 
    
@@ -264,9 +289,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        public int addPCRestore(int value) {
          // adjust for value reflecting incremented PC.  
          value -= Instruction.INSTRUCTION_LENGTH; 
-         // Use "value" insead of "pc()" for second arg because RegisterFile.getProgramCounter() 
-         // returns branch target address at this point.
-         backSteps.push(PC_RESTORE, value, value); 
+         add(PC_RESTORE, value, 0);
          return value;
       }		
    
@@ -278,7 +301,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addCoprocessor0Restore(int register, int value) {
-         backSteps.push(COPROC0_REGISTER_RESTORE, pc(), register, value);
+         add(COPROC0_REGISTER_RESTORE, register, value);
          return value;
       }		
    
@@ -290,7 +313,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addCoprocessor1Restore(int register, int value) {
-         backSteps.push(COPROC1_REGISTER_RESTORE, pc(), register, value);
+         add(COPROC1_REGISTER_RESTORE, register, value);
          return value;
       }		
    
@@ -301,7 +324,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addConditionFlagSet(int flag) {
-         backSteps.push(COPROC1_CONDITION_SET, pc(), flag);
+         add(COPROC1_CONDITION_SET, flag, 0);
          return flag;
       }	
    
@@ -312,20 +335,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return the argument value
    	  */
        public int addConditionFlagClear(int flag) {
-         backSteps.push(COPROC1_CONDITION_CLEAR, pc(), flag);
+         add(COPROC1_CONDITION_CLEAR, flag, 0);
          return flag;
       }	
    		
        /**
    	  * Add a new "back step" (the undo action) to the stack.  The action here
    	  * is to do nothing!  This is just a place holder so when user is backstepping
-   	  * through the program no instructions will be skipped.  Cosmetic. If the top of the
-   	  * stack has the same PC counter, the do-nothing action will not be added.  
+   	  * through the program no instructions will be skipped.  Cosmetic. If the current
+   	  * instruction has already added a "back step", the do-nothing action will not be added.  
    	  * @return 0
    	  */
-       public int addDoNothing(int pc) {
-         if (backSteps.empty() || backSteps.peek().pc != pc) { 
-            backSteps.push(DO_NOTHING, pc);
+       public int addDoNothing() {
+         if (!instructionRecorded) { 
+            add(DO_NOTHING, 0, 0);
          }
          return 0;
       }
@@ -335,41 +358,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        private class BackStep {
          private int action;  // what do do MEMORY_RESTORE_WORD, etc
          private int pc;      // program counter value when original step occurred
-         private ProgramStatement ps;   // statement whose action is being "undone" here
+         private int instruction; // number of the instruction whose action is being "undone" here
          private int param1;  // first parameter required by that action
          private int param2;  // optional second parameter required by that action
          private boolean inDelaySlot; // true if instruction executed in "delay slot" (delayed branching enabled)
-      
-         // it is critical that BackStep object get its values by calling this method
-      	// rather than assigning to individual members, because of the technique used
-      	// to set its ps member (and possibly pc).
-          private void assign(int act, int programCounter, int parm1, int parm2) {
-            action = act;
-            pc     = programCounter;
-            try {
-            // Client does not have direct access to program statement, and rather than making all
-            // of them go through the methods below to obtain it, we will do it here.  
-            // Want the program statement but do not want observers notified.
-               ps = Globals.memory.getStatementNoNotify(programCounter);
-            } 
-                catch (Exception e) {
-                // The only situation causing this so far: user modifies memory or register
-                // contents through direct manipulation on the GUI, after assembling the program but
-                // before starting to run it (or after backstepping all the way to the start).
-                // The action will not be associated with any instruction, but will be carried out
-                // when popped.
-                  ps = null;
-                  pc = NOT_PC_VALUE; // Backstep method above will see this as flag to not set PC
-               } 
-            param1 = parm1;
-            param2 = parm2;
-            inDelaySlot = Simulator.inDelaySlot(); // ADDED 25 June 2007
-         /*				
-            System.out.println("backstep PUSH: action "+action+" pc "+mars.util.Binary.intToHexString(pc)+
-         		                   " source "+((ps==null)? "none":ps.getSource())+
-         								 " parm1 "+param1+" parm2 "+param2);
-         */
-         }
+         private int branchTarget; // address the delayed branch goes to, if inDelaySlot
       }
    	
    	// *****************************************************************************
@@ -409,31 +402,43 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             return size==0;
          }
          
-          private synchronized void push(int act, int programCounter, int parm1, int parm2) {
-            if (size==0) {
-               top=0;
+          private synchronized void push(int act, int parm1, int parm2) {
+            BackStep step = advance();
+            step.action = act;
+            step.pc = instructionPC;
+            step.instruction = instructionNumber;
+            step.param1 = parm1;
+            step.param2 = parm2;
+            step.inDelaySlot = instructionInDelaySlot;
+            step.branchTarget = instructionBranchTarget;
+         }
+      	
+         // For changes not made by an instruction, such as the user editing a memory or register value
+         // in the GUI.  Undone along with the latest instruction if there is one, but never sets PC. 
+          private synchronized void pushExternal(int act, int parm1, int parm2) {
+            BackStep latest = empty() ? null : peek();
+            int instruction = (latest == null) ? instructionNumber : latest.instruction;
+            boolean inDelaySlot = latest != null && latest.inDelaySlot;
+            BackStep step = advance();
+            step.action = act;
+            step.pc = NOT_PC_VALUE;
+            step.instruction = instruction;
+            step.param1 = parm1;
+            step.param2 = parm2;
+            step.inDelaySlot = inDelaySlot;
+            step.branchTarget = 0;
+         }
+      	
+         // The top moves up one.  If the stack is full, this replaces the oldest entry (goodbye!)
+         // We'll re-use existing objects rather than create/discard each time.
+          private BackStep advance() {
+            top = (size == 0) ? 0 : (top + 1) % capacity;
+            if (size < capacity) {
                size++;
-            } 
-            else if (size < capacity) {
-               top = (top + 1) % capacity;
-               size++;
-            } 
-            else { // size == capacity.  The top moves up one, replacing oldest entry (goodbye!)
-               top = (top + 1) % capacity;
             }
-         	// We'll re-use existing objects rather than create/discard each time.
-         	// Must use assign() method rather than series of assignment statements!
-            stack[top].assign(act, programCounter, parm1, parm2);
+            return stack[top];
          }
       	
-          private synchronized void push(int act, int programCounter, int parm1) {
-            push(act, programCounter, parm1, 0);
-         }
-      	
-          private synchronized void push(int act, int programCounter) {
-            push(act, programCounter, 0, 0);
-         }
-         
       	// NO PROTECTION.  This class is used only within this file so there is no excuse
       	// for trying to pop from empty stack.
           private synchronized BackStep pop() {
