@@ -47,6 +47,7 @@ import javax.swing.Timer;
 import javax.swing.UIManager;
 //import java.util.Timer;
 import javax.swing.event.InternalFrameEvent;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -88,7 +89,8 @@ public class MipsXray extends AbstractMarsToolAndApplication{
     
     private VenusUI mainUI;
     private JToolBar toolbar;
-    private Timer time;
+    // binary code of the latest instruction not yet animated, set by the simulator thread
+    private final AtomicReference<String> nextInstruction = new AtomicReference<>();
     
     public MipsXray(String title, String heading) {
         super(title,heading);
@@ -231,7 +233,7 @@ public class MipsXray extends AbstractMarsToolAndApplication{
    		addAsObserver(Memory.textBaseAddress, Memory.textLimitAddress);
    	}
    	
-   	//Function that gets the current instruction in memory and start animation with the selected instruction.
+   	//Function that gets the current instruction in memory, to be animated by updateDisplay().
    	protected void processMIPSUpdate(Observable resource, AccessNotice notice) {
 
    		if (!notice.accessIsFromMIPS()) return;
@@ -244,23 +246,11 @@ public class MipsXray extends AbstractMarsToolAndApplication{
    		ProgramStatement stmt;		
    		
    		try {
-   			BasicInstruction instr = null;
-   			stmt = Memory.getInstance().getStatement(currentAdress);
-   			if(stmt == null){
+   			stmt = Memory.getInstance().getStatementNoNotify(currentAdress);
+   			if(stmt == null || stmt.getInstruction() == null){
    				return;
    			}
-   			
-   			instr = (BasicInstruction) stmt.getInstruction();
-   			instructionBinary = stmt.getMachineStatement();
-   			BasicInstructionFormat format = instr.getInstructionFormat();
-   			
-   			painel.removeAll();
-   			datapathAnimation = new DatapathAnimation(instructionBinary);
-   			this.createActionObjects();
-   			toolbar= this.setUpToolBar();
-   			painel.add(toolbar, BorderLayout.NORTH);
-   			painel.add(datapathAnimation, BorderLayout.WEST);
-   			datapathAnimation.startAnimation(instructionBinary );
+   			nextInstruction.set(stmt.getMachineStatement());
 
    		} catch (AddressErrorException e) {
    			e.printStackTrace();
@@ -269,7 +259,17 @@ public class MipsXray extends AbstractMarsToolAndApplication{
    		
    	}
 
+   	//start animation with the latest instruction.
    	public void updateDisplay(){
+   		String instruction = nextInstruction.getAndSet(null);
+   		if (instruction != null) {
+   			instructionBinary = instruction;
+   			painel.removeAll();
+   			datapathAnimation = new DatapathAnimation(instructionBinary);
+   			painel.add(toolbar, BorderLayout.NORTH);
+   			painel.add(datapathAnimation, BorderLayout.WEST);
+   			painel.validate();
+   		}
    		this.repaint();
    	}
    	
@@ -461,6 +461,7 @@ class DatapathAnimation extends JPanel
 
 	 //config variables
 	 private int PERIOD = 5;    // velocity of frames in ms
+	 private final Timer time = new Timer(PERIOD, this);
 	 private static final int PWIDTH = 1000;     // size of this panel
 	 private static final int PHEIGHT = 574;
 	 private GraphicsConfiguration gc;
@@ -1097,12 +1098,15 @@ class DatapathAnimation extends JPanel
 	 //end of instruction subtitle...
 	 
 	 
-	//set the initial state of the variables that controls the animation, and start the timer that triggers the animation. 
-	 public void startAnimation(String codeInstruction){
-	 	instructionCode = codeInstruction;
-	 	time = new Timer(PERIOD, this);    // start timer
+	//the timer that triggers the animation runs only while this panel is part of a window. 
+	 public void addNotify(){
+	 	super.addNotify();
 	 	time.start();
-	// 	this.repaint();
+	 }
+
+	 public void removeNotify(){
+	 	time.stop();
+	 	super.removeNotify();
 	 }
 	 
 	 //initialize the image of datapath.
@@ -1153,7 +1157,6 @@ class DatapathAnimation extends JPanel
 		 drawImage(g2d, datapath, 0,0,null);
 		 executeAnimation(g);
 		 counter = (counter + 1)% 100;
-		 g2d.dispose();
 		 
 	 } 
 
