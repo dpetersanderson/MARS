@@ -309,14 +309,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (numBytes < 0) {
             throw new IllegalArgumentException("request ("+numBytes+") is negative heap amount");
          }
-         int newHeapAddress = heapAddress + numBytes;
+         long newHeapAddress = (long) heapAddress + numBytes; // long, because int would overflow for large requests
          if (newHeapAddress % 4 != 0) {
             newHeapAddress = newHeapAddress + (4 - newHeapAddress % 4) ; // next higher multiple of 4
          }
          if (newHeapAddress >= dataSegmentLimitAddress) {
             throw new IllegalArgumentException("request ("+numBytes+") exceeds available heap storage");
          }
-         heapAddress = newHeapAddress;
+         heapAddress = (int) newHeapAddress;
          return result;
       }
    
@@ -365,7 +365,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             relativeByteAddress = address - dataSegmentBaseAddress; // relative to data segment start, in bytes
             oldValue = storeBytesInTable(dataBlockTable, relativeByteAddress, length, value);
          } 
-         else if (address > stackLimitAddress && address <= stackBaseAddress) {
+         else if (inStackSegment(address)) {
            // in stack.  Handle similarly to data segment write, except relative byte
            // address calculated "backward" because stack addresses grow down from base.
             relativeByteAddress = stackBaseAddress - address; 
@@ -443,7 +443,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             relative = (address - dataSegmentBaseAddress) >> 2; // convert byte address to words
             oldValue = storeWordInTable(dataBlockTable, relative, value);
          } 
-         else if (address > stackLimitAddress && address <= stackBaseAddress) {
+         else if (inStackSegment(address)) {
            // in stack.  Handle similarly to data segment write, except relative 
            // address calculated "backward" because stack addresses grow down from base.
             relative = (stackBaseAddress - address) >> 2; // convert byte address to words
@@ -621,7 +621,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             relativeByteAddress = address - dataSegmentBaseAddress; // relative to data segment start, in bytes
             value = fetchBytesFromTable(dataBlockTable, relativeByteAddress, length);
          } 
-         else if (address > stackLimitAddress && address <= stackBaseAddress) {
+         else if (inStackSegment(address)) {
            // in stack. Similar to data, except relative address computed "backward"
             relativeByteAddress = stackBaseAddress - address;
             value = fetchBytesFromTable(stackBlockTable, relativeByteAddress, length);
@@ -698,7 +698,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             relative = (address - dataSegmentBaseAddress) >> 2; // convert byte address to words
             value = fetchWordFromTable(dataBlockTable, relative);
          } 
-         else if (address > stackLimitAddress && address <= stackBaseAddress) {
+         else if (inStackSegment(address)) {
            // in stack. Similar to data, except relative address computed "backward"
             relative = (stackBaseAddress - address) >> 2; // convert byte address to words
             value = fetchWordFromTable(stackBlockTable, relative);
@@ -775,7 +775,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             relative = (address - dataSegmentBaseAddress) >> 2; // convert byte address to words
             value = fetchWordOrNullFromTable(dataBlockTable, relative);
          } 
-         else if (address > stackLimitAddress && address <= stackBaseAddress) {
+         else if (inStackSegment(address)) {
               // in stack. Similar to data, except relative address computed "backward"
             relative = (stackBaseAddress - address) >> 2; // convert byte address to words
             value = fetchWordOrNullFromTable(stackBlockTable, relative);
@@ -999,6 +999,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             address += (WORD_LENGTH_BYTES - (address & (WORD_LENGTH_BYTES - 1)));
          }
          return address;
+      }
+   
+       // The word at stackLimitAddress is not part of the stack, so neither are its upper three bytes.
+       private static boolean inStackSegment(int address) {
+         return address >= stackLimitAddress + WORD_LENGTH_BYTES && address <= stackBaseAddress;
       }
    
    /**
