@@ -237,6 +237,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      //address = (address - (this.textAddress+((Globals.getSettings().getDelayedBranchingEnabled())? Instruction.INSTRUCTION_LENGTH : 0))) >> 2;
                      address = (address - (this.textAddress+Instruction.INSTRUCTION_LENGTH)) >> 2;
                      absoluteAddress = false;
+                     if (address < DataTypes.MIN_HALF_VALUE || address > DataTypes.MAX_HALF_VALUE) {
+                        errors.add(new ErrorMessage(this.sourceMIPSprogram, token.getSourceLine(), token.getStartPos(),
+                                   "Branch target word offset beyond 16-bit range"));
+                        return;
+                     }
                   }
                }
             	 //////////////////////////////////////////////////////////////////////
