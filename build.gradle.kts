@@ -30,6 +30,11 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = 8
 }
 
+// the names of the parameters show up in the names of the parameterized tests
+tasks.named<JavaCompile>("compileTestJava") {
+    options.compilerArgs.add("-parameters")
+}
+
 tasks.withType<Javadoc>().configureEach {
     options.encoding = "UTF-8"
 }
