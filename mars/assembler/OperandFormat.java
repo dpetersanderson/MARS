@@ -75,7 +75,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (instrMatches.size() == 1)
             return instrMatches.get(0);
          for (Instruction potentialMatch: instrMatches) {
-            if (tokenOperandMatch(tokenList, potentialMatch, new ErrorList())) 
+            if (tokenOperandMatch(tokenList, potentialMatch, null)) 
                return potentialMatch;
          }
          return instrMatches.get(0);
@@ -85,17 +85,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        private static boolean numOperandsCheck(TokenList cand, Instruction spec, ErrorList errors) {
          int numOperands = cand.size()-1;
          int reqNumOperands = spec.getTokenList().size()-1;
-         Token operator = cand.get(0);
          if (numOperands == reqNumOperands) {
             return true;
          } 
-         else if (numOperands < reqNumOperands) {
-            String mess = "Too few or incorrectly formatted operands. Expected: "+spec.getExampleFormat();
-            generateMessage(operator, mess, errors);
-         } 
-         else {
-            String mess = "Too many or incorrectly formatted operands. Expected: "+spec.getExampleFormat();
-            generateMessage(operator, mess, errors);
+         if (errors != null) {
+            Token operator = cand.get(0);
+            if (numOperands < reqNumOperands) {
+               String mess = "Too few or incorrectly formatted operands. Expected: "+spec.getExampleFormat();
+               generateMessage(operator, mess, errors);
+            } 
+            else {
+               String mess = "Too many or incorrectly formatted operands. Expected: "+spec.getExampleFormat();
+               generateMessage(operator, mess, errors);
+            }
          }
          return false;
       }
@@ -189,6 +191,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    
    // Handy utility for all parse errors...
        private static void generateMessage(Token token, String mess, ErrorList errors) {
+         if (errors == null) {
+            return;
+         }
          errors.add(new ErrorMessage(token.getSourceMIPSprogram(), token.getSourceLine(), token.getStartPos(),
                                              "\""+token.getValue()+"\": "+mess));
          return;

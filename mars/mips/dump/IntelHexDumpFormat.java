@@ -2,6 +2,7 @@
 
    import mars.Globals;
    import mars.mips.hardware.*;
+   import mars.util.Binary;
    import java.io.*;
 
 /**
@@ -33,43 +34,38 @@
    */
        public void dumpMemoryRange(File file, int firstAddress, int lastAddress)
           throws AddressErrorException, IOException {
-            PrintStream out = new PrintStream(new FileOutputStream(file));
-            String string = null;
+            PrintStream out = new PrintStream(new BufferedOutputStream(new FileOutputStream(file)));
+            StringBuilder line = new StringBuilder(24);
             try {
                for (int address = firstAddress; address <= lastAddress; address += Memory.WORD_LENGTH_BYTES) {
                   Integer temp = Globals.memory.getRawWordOrNull(address);
                   if (temp == null) 
                      break;
-                  string = Integer.toHexString(temp.intValue());
-                  while (string.length() < 8) {
-                     string = '0' + string;
-                  }
-                  int offset = address-firstAddress;
+                  int word = temp.intValue();
+                  int offset = address - firstAddress;
                   if (offset != 0 && (offset & 0xFFFF) == 0) {
                      // Data records hold 16-bit addresses.  Extended linear address record gives upper half.
                      int upper = offset >>> 16;
                      int upperChksum = 0xFF & -(2 + 4 + (upper >> 8) + (0xFF & upper));
                      out.println(String.format(":02000004%04X%02X", upper, upperChksum));
                   }
-                  String addr = Integer.toHexString(0xFFFF & offset);
-                  while (addr.length() < 4) {
-                     addr = '0' + addr;
-                  }
-                  String chksum;
-                  int tmp_chksum = 0;
-                  tmp_chksum += 4;
+                  String string = Binary.intToHexString(word).substring(2);
+                  String addr = Binary.intToHalfHexString(offset).substring(2);
+                  int tmp_chksum = 4;
                   tmp_chksum += 0xFF & offset;
-                  tmp_chksum += 0xFF & (offset>>8);
-                  tmp_chksum += 0xFF & temp.intValue();
-                  tmp_chksum += 0xFF & (temp.intValue()>>8);
-                  tmp_chksum += 0xFF & (temp.intValue()>>16);
-                  tmp_chksum += 0xFF & (temp.intValue()>>24);
-                  tmp_chksum = tmp_chksum % 256;
-                  tmp_chksum = ~tmp_chksum + 1;
-                  chksum = Integer.toHexString(0xFF & tmp_chksum);
-                  if(chksum.length()==1) chksum = '0' + chksum;
-                  String finalstr = ":04"+addr+"00"+string+chksum;
-                  out.println(finalstr.toUpperCase());
+                  tmp_chksum += 0xFF & (offset >> 8);
+                  tmp_chksum += 0xFF & word;
+                  tmp_chksum += 0xFF & (word >> 8);
+                  tmp_chksum += 0xFF & (word >> 16);
+                  tmp_chksum += 0xFF & (word >> 24);
+                  tmp_chksum = (~(tmp_chksum & 0xFF) + 1) & 0xFF;
+                  line.setLength(0);
+                  line.append(":04").append(addr).append("00").append(string);
+                  if (tmp_chksum < 0x10) {
+                     line.append('0');
+                  }
+                  line.append(Integer.toHexString(tmp_chksum));
+                  out.println(line.toString().toUpperCase());
                }
                out.println(":00000001FF");
             } 

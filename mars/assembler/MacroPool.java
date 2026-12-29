@@ -51,6 +51,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     * List of macros defined by now
     */
       private List<Macro> macroList;
+      private Map<String, List<Macro>> macrosByName;
    /**
     * @see #beginMacro(Token)
     */
@@ -70,6 +71,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        public MacroPool(MIPSprogram mipsProgram) {
          this.program = mipsProgram;
          macroList = new ArrayList<>();
+         macrosByName = new HashMap<>();
          callStack = new ArrayList<>();
          callStackOrigLines = new ArrayList<>();
          current = null;
@@ -109,6 +111,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          current.setOriginalToLine(endToken.getOriginalSourceLine());
          current.readyForCommit();
          macroList.add(current);
+         macrosByName.computeIfAbsent(current.getName(), k -> new ArrayList<>(1)).add(current);
          current = null;
       }
    	   		
@@ -123,11 +126,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        public Macro getMatchingMacro(TokenList tokens, int callerLine) {
          if (tokens.size() < 1)
             return null;
+         List<Macro> candidates = macrosByName.get(tokens.get(0).getValue());
+         if (candidates == null)
+            return null;
          Macro ret = null;
-         Token firstToken = tokens.get(0);
-         for (Macro macro : macroList) {
-            if (macro.getName().equals(firstToken.getValue())
-            	&& macro.getArgs().size() + 1 == tokens.size()
+         int argCount = tokens.size() - 1;
+         for (Macro macro : candidates) {
+            if (macro.getArgs().size() == argCount
             	//&& macro.getToLine() < callerLine  // condition removed; doesn't work nicely in conjunction with .include, and does not seem necessary.  DPS 8-MAR-2013
             	&& (ret == null || ret.getFromLine() < macro.getFromLine()))
                ret = macro;
@@ -141,10 +146,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     *         by now, not concerning arguments count.
     */
        public boolean matchesAnyMacroName(String value) {
-         for (Macro macro : macroList)
-            if (macro.getName().equals(value))
-               return true;
-         return false;
+         return macrosByName.containsKey(value);
       }
    
    

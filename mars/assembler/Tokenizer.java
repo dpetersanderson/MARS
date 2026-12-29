@@ -2,6 +2,8 @@
    import mars.*;
    import java.util.*;
    import java.io.*;
+   import java.nio.CharBuffer;
+   import java.util.regex.Pattern;
 
 /*
 Copyright (c) 2003-2013,  Pete Sanderson and Kenneth Vollmar
@@ -60,6 +62,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private static final String[] escapedCharactersValues = {"39","34","92","10","9","8","13","12","0"};
       // Decimal number up to and including the E of its exponent, e.g. "-1.2e"
       private static final String E_NOTATION_PREFIX = "[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)[eE]";
+      private static final Pattern E_NOTATION_PATTERN = Pattern.compile(E_NOTATION_PREFIX);
    
    /**
     *  Simple constructor. Initializes empty error list.
@@ -375,7 +378,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   	 // (e.g. 1.2e-5) Add the + or - to the token and keep going.  DPS 17 Aug 2005
                      if (tokenPos > 0 && line.length >= linePos+2 && Character.isDigit(line[linePos+1]) &&
                                                        (line[linePos-1]=='e' || line[linePos-1]=='E') &&
-                                                       new String(token, 0, tokenPos).matches(E_NOTATION_PREFIX)) {
+                                                       E_NOTATION_PATTERN.matcher(CharBuffer.wrap(token, 0, tokenPos)).matches()) {
                         token[tokenPos++] = c;
                         break;
                      }

@@ -40,6 +40,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private static String startLabel = "main";
       private String filename;
       private Map<String, Symbol> table;
+      private Map<Integer, List<Symbol>> addressMap;
    	// Note -1 is legal 32 bit address (0xFFFFFFFF) but it is the high address in 
    	// kernel address space so highly unlikely that any symbol will have this as 
    	// its associated address!
@@ -53,6 +54,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        public SymbolTable(String filename) {
          this.filename = filename;
          this.table = new LinkedHashMap<>();
+         this.addressMap = new HashMap<>();
       }    
    	/**
    	  *  Adds a Symbol object into the array of Symbols.
@@ -70,6 +72,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          else {
             Symbol s= new Symbol(label, address, b);
             table.put(label, s);
+            addressMap.computeIfAbsent(address, k -> new ArrayList<>(1)).add(s);
             if (Globals.debug) System.out.println("The symbol " + label + " with address " + address + " has been added to the "+this.filename+" symbol table.");
          }
       }
@@ -84,7 +87,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        public void removeSymbol(Token token) {
          String label = token.getValue();
-         if (table.remove(label) != null) {
+         Symbol removed = table.remove(label);
+         if (removed != null) {
+            List<Symbol> atAddr = addressMap.get(removed.getAddress());
+            if (atAddr != null) {
+               atAddr.remove(removed);
+               if (atAddr.isEmpty()) {
+                  addressMap.remove(removed.getAddress());
+               }
+            }
             if (Globals.debug) System.out.println("The symbol " + label + " has been removed from the "+this.filename+" symbol table.");
          }
          return; 
@@ -138,12 +149,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
              catch (NumberFormatException e) {
                return null;
             }
-         for (Symbol sym: table.values()) {
-            if (sym.getAddress() == address){
-               return sym;
-            }
-         }
-         return null;
+         List<Symbol> atAddr = addressMap.get(address);
+         return (atAddr != null && !atAddr.isEmpty()) ? atAddr.get(0) : null;
       }      
    
       /**
@@ -214,6 +221,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 
        public void clear(){
          table= new LinkedHashMap<>();
+         addressMap = new HashMap<>();
       }
    	
    /**
@@ -229,10 +237,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (originalAddress == replacementAddress) {
             return;
          }
-         for (Symbol sym : table.values()) {
-            if (sym.getAddress() == originalAddress) {
-               sym.setAddress(replacementAddress);
-            }
+         List<Symbol> moved = addressMap.remove(originalAddress);
+         if (moved == null) {
+            return;
+         }
+         for (Symbol sym : moved) {
+            sym.setAddress(replacementAddress);
+         }
+         List<Symbol> dest = addressMap.get(replacementAddress);
+         if (dest == null) {
+            addressMap.put(replacementAddress, moved);
+         }
+         else {
+            dest.addAll(moved);
          }
       }
    
