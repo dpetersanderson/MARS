@@ -293,7 +293,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          kernelDataBlockTable  = new int[BLOCK_TABLE_LENGTH][];      
          stackBlockTable = new int[BLOCK_TABLE_LENGTH][];
          memoryMapBlockTable = new int[MMIO_TABLE_LENGTH][];
-         System.gc(); // call garbage collector on any Table memory just deallocated. 	  
       }  
      
    	/**
@@ -526,7 +525,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @throws AddressErrorException If address is not on halfword boundary.
     **/   
        public int setHalf(int address, int value) throws AddressErrorException {
-         if (address % 2 != 0) {
+         if ((address & 1) != 0) {
             throw new AddressErrorException("store address not aligned on halfword boundary ",
                Exceptions.ADDRESS_EXCEPTION_STORE, address);
          }
@@ -580,7 +579,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     **/
    
        public void setStatement(int address, ProgramStatement statement) throws AddressErrorException {
-         if (address % 4 != 0 || !(inTextSegment(address) || inKernelTextSegment(address))) {
+         if ((address & 3) != 0 || !(inTextSegment(address) || inKernelTextSegment(address))) {
             throw new AddressErrorException(
                "store address to text segment out of range or not aligned to word boundary ",
                Exceptions.ADDRESS_EXCEPTION_STORE, address);
@@ -766,7 +765,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        public Integer getRawWordOrNull(int address) throws AddressErrorException {
          Integer value = null;
          int relative;
-         if (address % WORD_LENGTH_BYTES != 0) {
+         if ((address & 3) != 0) {
             throw new AddressErrorException("address for fetch not aligned on word boundary",
                   Exceptions.ADDRESS_EXCEPTION_LOAD, address);
          }
@@ -782,7 +781,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          }
          else if (inTextSegment(address) || inKernelTextSegment(address)) {
             try { 
-               value = (getStatementNoNotify(address) == null) ? null : getStatementNoNotify(address).getBinaryStatement();
+               ProgramStatement stmt = getStatementNoNotify(address);
+               value = (stmt == null) ? null : stmt.getBinaryStatement();
             } 
                 catch (AddressErrorException aee) { 
                   value = null;               }
@@ -874,7 +874,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @throws AddressErrorException If address is not on halfword boundary.
     **/   
        public int getHalf(int address) throws AddressErrorException {
-         if (address % 2 != 0) {
+         if ((address & 1) != 0) {
             throw new AddressErrorException("fetch address not aligned on halfword boundary ",
                Exceptions.ADDRESS_EXCEPTION_LOAD, address);
          }
@@ -948,23 +948,21 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    //////////
    
        private ProgramStatement getStatement(int address, boolean notify) throws AddressErrorException {
-         if (!wordAligned(address)) {
+         if ((address & 3) != 0) {
             throw new AddressErrorException(
                "fetch address for text segment not aligned to word boundary ",
-               Exceptions.ADDRESS_EXCEPTION_LOAD, address);
-         }
-         if (!Globals.getSettings().getBooleanSetting(Settings.SELF_MODIFYING_CODE_ENABLED)
-          && !(inTextSegment(address) || inKernelTextSegment(address))) {
-            throw new AddressErrorException(
-               "fetch address for text segment out of range ",
                Exceptions.ADDRESS_EXCEPTION_LOAD, address);
          }
          if (inTextSegment(address)) 
             return readProgramStatement(address, textBaseAddress, textBlockTable, notify);
          else if (inKernelTextSegment(address)) 
             return readProgramStatement(address, kernelTextBaseAddress, kernelTextBlockTable, notify);
-         else 
-            return new ProgramStatement(get(address, WORD_LENGTH_BYTES), address);
+         else if (Globals.getSettings().getBooleanSetting(Settings.SELF_MODIFYING_CODE_ENABLED))
+            return new ProgramStatement(get(address, WORD_LENGTH_BYTES, notify), address);
+         else
+            throw new AddressErrorException(
+               "fetch address for text segment out of range ",
+               Exceptions.ADDRESS_EXCEPTION_LOAD, address);
       }
    		
    		
@@ -976,7 +974,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     *  @return true if address is word-aligned, false otherwise
     */
        public static boolean wordAligned(int address) {
-         return (address % WORD_LENGTH_BYTES == 0);
+         return (address & 3) == 0;
       }
    
    /**
@@ -985,7 +983,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     *  @return true if address is doubleword-aligned, false otherwise
     */
        public static boolean doublewordAligned(int address) {
-         return (address % (WORD_LENGTH_BYTES+WORD_LENGTH_BYTES) == 0);
+         return (address & 7) == 0;
       }
    
    /**
@@ -1235,10 +1233,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    // The "|| Globals.getGui()==null" is a hack added 19 July 2012 DPS.  IF MIPS simulation
    // is from command mode, Globals.program is null but still want ability to observe.
        private void notifyAnyObservers(int type, int address, int length, int value) {
-         if ((Globals.program != null || Globals.getGui()==null) && this.observables.size() > 0) {
-            MemoryAccessNotice notice = new MemoryAccessNotice(type, address, length, value);
+         if ((Globals.program != null || Globals.getGui()==null) && !this.observables.isEmpty()) {
+            MemoryAccessNotice notice = null;
             for (MemoryObservable mo: observables) {
                if (mo.match(address)) {
+                  if (notice == null) {
+                     notice = new MemoryAccessNotice(type, address, length, value);
+                  }
                   mo.notifyObserver(notice);
                }
             }
@@ -1294,16 +1295,40 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          // need to add 2m.  Because of the change in sign, we get the
          // expression 4-delta below in place of m.
          if (blockTable == stackBlockTable) {
-            int delta = relativeByteAddress % 4;
+            int delta = relativeByteAddress & 3;
             if (delta != 0) {
                relativeByteAddress += ( 4 - delta ) << 1;
             }
          }
-         for (bytePositionInValue = 3; bytePositionInValue > loopStopper; bytePositionInValue--) {
-            bytePositionInMemory = relativeByteAddress % 4;
+         if (byteOrder == LITTLE_ENDIAN && (length == 1 || (length == 2 && (relativeByteAddress & 1) == 0))) {
             relativeWordAddress = relativeByteAddress >> 2;
-            block = relativeWordAddress / BLOCK_LENGTH_WORDS;  // Block number
-            offset = relativeWordAddress % BLOCK_LENGTH_WORDS; // Word within that block
+            block = relativeWordAddress >> 10;
+            offset = relativeWordAddress & (BLOCK_LENGTH_WORDS - 1);
+            int[] blockArray = blockTable[block];
+            if (blockArray == null) {
+               if (op == STORE) {
+                  blockArray = new int[BLOCK_LENGTH_WORDS];
+                  blockTable[block] = blockArray;
+               }
+               else {
+                  return 0;
+               }
+            }
+            int shift = (relativeByteAddress & 3) << 3;
+            int mask = (length == 1) ? 0xFF : 0xFFFF;
+            int word = blockArray[offset];
+            if (op == STORE) {
+               oldValue = (word >>> shift) & mask;
+               blockArray[offset] = (word & ~(mask << shift)) | ((value & mask) << shift);
+               return oldValue;
+            }
+            return (word >>> shift) & mask;
+         }
+         for (bytePositionInValue = 3; bytePositionInValue > loopStopper; bytePositionInValue--) {
+            bytePositionInMemory = relativeByteAddress & 3;
+            relativeWordAddress = relativeByteAddress >> 2;
+            block = relativeWordAddress >> 10;
+            offset = relativeWordAddress & (BLOCK_LENGTH_WORDS - 1);
             if (blockTable[block] == null) {
                if (op==STORE) 
                   blockTable[block] = new int[BLOCK_LENGTH_WORDS];
@@ -1428,8 +1453,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        private void storeProgramStatement(int address, ProgramStatement statement, 
                                           int baseAddress, ProgramStatement[][] blockTable) {
          int relative = (address - baseAddress) >> 2; // convert byte address to words
-         int block = relative / BLOCK_LENGTH_WORDS;
-         int offset = relative % BLOCK_LENGTH_WORDS; 
+         int block = relative >> 10;
+         int offset = relative & (BLOCK_LENGTH_WORDS - 1); 
          if (block < TEXT_BLOCK_TABLE_LENGTH) {
             if (blockTable[block] == null) {
                // No instructions are stored in this block, so allocate the block.
@@ -1447,20 +1472,21 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    // Last parameter controls whether or not observers will be notified.
        private ProgramStatement readProgramStatement(int address, int baseAddress, ProgramStatement[][] blockTable, boolean notify) {
          int relative = (address - baseAddress) >> 2; // convert byte address to words
-         int block = relative / TEXT_BLOCK_LENGTH_WORDS;
-         int offset = relative % TEXT_BLOCK_LENGTH_WORDS; 
+         int block = relative >> 10;
+         int offset = relative & (TEXT_BLOCK_LENGTH_WORDS - 1); 
          if (block < TEXT_BLOCK_TABLE_LENGTH) {
-            if (blockTable[block] == null || blockTable[block][offset] == null) {
-               // No instructions are stored in this block or offset.
-               if (notify) notifyAnyObservers(AccessNotice.READ, address, Instruction.INSTRUCTION_LENGTH,0);
+            ProgramStatement[] blockArray = blockTable[block];
+            ProgramStatement stmt = (blockArray == null) ? null : blockArray[offset];
+            if (stmt == null) {
+               if (notify) notifyAnyObservers(AccessNotice.READ, address, Instruction.INSTRUCTION_LENGTH, 0);
                return null;
             } 
             else {
-               if (notify) notifyAnyObservers(AccessNotice.READ, address, Instruction.INSTRUCTION_LENGTH, blockTable[block][offset].getBinaryStatement());
-               return blockTable[block][offset];
+               if (notify) notifyAnyObservers(AccessNotice.READ, address, Instruction.INSTRUCTION_LENGTH, stmt.getBinaryStatement());
+               return stmt;
             }
          }
-         if (notify) notifyAnyObservers(AccessNotice.READ, address, Instruction.INSTRUCTION_LENGTH,0);
+         if (notify) notifyAnyObservers(AccessNotice.READ, address, Instruction.INSTRUCTION_LENGTH, 0);
          return null;
       }
    	   	
