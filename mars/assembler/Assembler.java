@@ -275,6 +275,7 @@
             System.out.println("Assembler second pass begins");
       // SECOND PASS OF ASSEMBLER GENERATES BASIC ASSEMBLER THEN MACHINE CODE.
       // Generates basic assembler statements...
+         Tokenizer pass2Tokenizer = new Tokenizer();
          for (MIPSprogram tokenizedProgramFile : tokenizedProgramFiles) {
             if (errors.errorLimitExceeded())
                break;
@@ -313,7 +314,7 @@
                   ExtendedInstruction inst = (ExtendedInstruction) statement.getInstruction();
                   String basicAssembly = statement.getBasicAssemblyStatement();
                   int sourceLine = statement.getSourceLine();
-                  TokenList theTokenList = new Tokenizer().tokenizeLine(sourceLine,
+                  TokenList theTokenList = pass2Tokenizer.tokenizeLine(sourceLine,
                      basicAssembly, errors, false);
                
                // ////////////////////////////////////////////////////////////////////////////
@@ -347,7 +348,7 @@
                         System.out.println("PSEUDO generated: " + instruction);
                   // For generated instruction: tokenize, build program
                   // statement, add to list.
-                     TokenList newTokenList = new Tokenizer().tokenizeLine(sourceLine,
+                     TokenList newTokenList = pass2Tokenizer.tokenizeLine(sourceLine,
                         instruction, errors,false);
                      List<Instruction> instrMatches = this.matchInstruction(newTokenList.get(0));
                      Instruction instr = OperandFormat.bestOperandMatch(newTokenList,
@@ -575,7 +576,20 @@
             if (instrMatches == null)
                return ret;
          // OK, we've got an operator match, let's check the operands.
-            Instruction inst = OperandFormat.bestOperandMatch(tokens, instrMatches);
+            Instruction inst = null;
+            boolean matched = false;
+            if (instrMatches.size() > 1) {
+               for (Instruction potentialMatch : instrMatches) {
+                  if (OperandFormat.tokenOperandMatch(tokens, potentialMatch, null)) {
+                     inst = potentialMatch;
+                     matched = true;
+                     break;
+                  }
+               }
+            }
+            if (inst == null) {
+               inst = instrMatches.get(0);
+            }
          // Here's the place to flag use of extended (pseudo) instructions
          // when setting disabled.
             if (inst instanceof ExtendedInstruction && !extendedAssemblerEnabled) {
@@ -583,7 +597,7 @@
                   token.getStartPos(),
                   "Extended (pseudo) instruction or format not permitted.  See Settings."));
             }
-            if (OperandFormat.tokenOperandMatch(tokens, inst, errors)) {
+            if (matched || OperandFormat.tokenOperandMatch(tokens, inst, errors)) {
                ProgramStatement programStatement = new ProgramStatement(this.fileCurrentlyBeingAssembled, source,
                   tokenList, tokens, inst, textAddress.get(), sourceLineNumber);
             // instruction length is 4 for all basic instruction, varies for extended instruction
@@ -1005,12 +1019,78 @@
                   this.dataAddress
                      .set(this.alignToBoundary(this.dataAddress.get(), lengthInBytes));
                }
-               for (int i = 0; i < repetitions; i++) {
-                  if (Directives.isIntegerDirective(directive)) {
-                     storeInteger(valueToken, directive, errors);
-                  } 
-                  else {
-                     storeRealNumber(valueToken, directive, errors);
+               if (Directives.isIntegerDirective(directive)) {
+                  int value = Binary.stringToInt(valueToken.getValue());
+                  int fullvalue = value;
+                  if (directive == Directives.BYTE) {
+                     value = value & 0x000000FF;
+                  }
+                  else if (directive == Directives.HALF) {
+                     value = value & 0x0000FFFF;
+                  }
+                  if (DataTypes.outOfRange(directive, fullvalue)) {
+                     errors.add(new ErrorMessage(ErrorMessage.WARNING, valueToken.getSourceMIPSprogram(),
+                        valueToken.getSourceLine(), valueToken.getStartPos(), "\"" + valueToken.getValue()
+                           + "\" is out-of-range for a signed value and possibly truncated"));
+                  }
+                  for (int i = 0; i < repetitions; i++) {
+                     try {
+                        Globals.memory.set(this.dataAddress.get(), value, lengthInBytes);
+                     }
+                        catch (AddressErrorException e) {
+                           errors.add(new ErrorMessage(valueToken.getSourceMIPSprogram(),
+                              valueToken.getSourceLine(), valueToken.getStartPos(), "\""
+                                 + this.dataAddress.get() + "\" is not a valid data segment address"));
+                           break;
+                        }
+                     this.dataAddress.increment(lengthInBytes);
+                  }
+               }
+               else {
+                  double value;
+                  try {
+                     value = Double.parseDouble(valueToken.getValue());
+                  }
+                     catch (NumberFormatException nfe) {
+                        errors.add(new ErrorMessage(valueToken.getSourceMIPSprogram(), valueToken.getSourceLine(),
+                           valueToken.getStartPos(), "\"" + valueToken.getValue()
+                              + "\" is not a valid floating point constant"));
+                        return;
+                     }
+                  if (DataTypes.outOfRange(directive, value)) {
+                     errors.add(new ErrorMessage(valueToken.getSourceMIPSprogram(), valueToken.getSourceLine(),
+                        valueToken.getStartPos(), "\"" + valueToken.getValue()
+                           + "\" is an out-of-range value"));
+                     return;
+                  }
+                  if (directive == Directives.FLOAT) {
+                     int floatBits = Float.floatToIntBits((float) value);
+                     for (int i = 0; i < repetitions; i++) {
+                        try {
+                           Globals.memory.set(this.dataAddress.get(), floatBits, lengthInBytes);
+                        }
+                           catch (AddressErrorException e) {
+                              errors.add(new ErrorMessage(valueToken.getSourceMIPSprogram(),
+                                 valueToken.getSourceLine(), valueToken.getStartPos(), "\""
+                                    + this.dataAddress.get() + "\" is not a valid data segment address"));
+                              break;
+                           }
+                        this.dataAddress.increment(lengthInBytes);
+                     }
+                  }
+                  else if (directive == Directives.DOUBLE) {
+                     for (int i = 0; i < repetitions; i++) {
+                        try {
+                           Globals.memory.setDouble(this.dataAddress.get(), value);
+                        }
+                           catch (AddressErrorException e) {
+                              errors.add(new ErrorMessage(valueToken.getSourceMIPSprogram(),
+                                 valueToken.getSourceLine(), valueToken.getStartPos(), "\""
+                                    + this.dataAddress.get() + "\" is not a valid data segment address"));
+                              break;
+                           }
+                        this.dataAddress.increment(lengthInBytes);
+                     }
                   }
                }
             } // WHAT ABOUT .KDATA SEGMENT?

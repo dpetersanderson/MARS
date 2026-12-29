@@ -218,170 +218,187 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             return Globals.getSettings().getDelayedBranchingEnabled() ? "nop" : "";
          }
       	// substitute first operand token for template's RG1 or OP1, second for RG2 or OP2, etc
-         for (int op=1; op<theTokenList.size(); op++) {
-            instruction = substitute(instruction, "RG"+op,theTokenList.get(op).getValue());
-            instruction = substitute(instruction, "OP"+op,theTokenList.get(op).getValue());
-         // substitute upper 16 bits of label address, after adding singe digit constant following P
-            if ((index=instruction.indexOf("LH"+op+"P"))>=0) {
-            // Label, last operand, has already been translated to address by symtab lookup
-               String label = theTokenList.get(op).getValue();
-               int addr = 0;
-               int add = instruction.charAt(index+4)-48; // extract the digit following P
-               try {
-                  addr = Binary.stringToInt(label) + add;    // KENV   1/6/05
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
-                  }
-            		// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-            	// compensate if that is the case, we need to add 1 to the high 16 bits.
-               int extra = Binary.bitValue(addr,15);
-               instruction = substitute(instruction,"LH"+op+"P"+add,String.valueOf((addr >> 16)+extra));
-            }
-         // substitute upper 16 bits of label address
-         // NOTE: form LHnPm will not match here since it is discovered and substituted above.
-            if (instruction.indexOf("LH"+op)>=0) {
-            // Label, last operand, has already been translated to address by symtab lookup
-               String label = theTokenList.get(op).getValue();
-               int addr = 0;
-               try {
-                  addr = Binary.stringToInt(label);    // KENV   1/6/05
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
-                  }
-            		// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-            	// compensate if that is the case, we need to add 1 to the high 16 bits.
-               int extra = Binary.bitValue(addr,15);
-               instruction = substitute(instruction,"LH"+op,String.valueOf((addr >> 16)+extra));
-            }
-         // substitute lower 16 bits of label address, after adding single digit that follows P
-            if ((index=instruction.indexOf("LL"+op+"P"))>=0) {
-            // label has already been translated to address by symtab lookup.
-               String label = theTokenList.get(op).getValue();
-               int addr = 0;
-               int add = instruction.charAt(index+4)-48; // digit that follows P
-               try {
-                  addr = Binary.stringToInt(label) + add;     // KENV   1/6/05
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
-                  }
-               instruction = substitute(instruction,"LL"+op+"P"+add,String.valueOf(addr << 16 >> 16));//addr & 0xffff));
-            }	
-         // substitute lower 16 bits of label address. 
-         // NOTE: form LLnPm will not match here since it is discovered and substituted above.
-            if ((index=instruction.indexOf("LL"+op))>=0) {
-            // label has already been translated to address by symtab lookup.
-               String label = theTokenList.get(op).getValue();
-               int addr = 0;
-               try {
-                  addr = Binary.stringToInt(label);     // KENV   1/6/05
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
-                  }
-               if ((instruction.length() > index+3) && (instruction.charAt(index+3) == 'U')) {
-                  instruction = substitute(instruction,"LL"+op+"U",String.valueOf(addr & 0xffff));
-               } 
-               else {
-                  instruction = substitute(instruction,"LL"+op,String.valueOf(addr << 16 >> 16));//addr & 0xffff));
+                  boolean hasRG = instruction.indexOf("RG") >= 0;
+                  boolean hasOP = instruction.indexOf("OP") >= 0;
+                  boolean hasLH = instruction.indexOf("LH") >= 0;
+                  boolean hasLHP = hasLH && instruction.indexOf("P") >= 0;
+                  boolean hasLL = instruction.indexOf("LL") >= 0;
+                  boolean hasLLP = hasLL && instruction.indexOf("P") >= 0;
+                  boolean hasVH = instruction.indexOf("VH") >= 0;
+                  boolean hasVHL = hasVH && instruction.indexOf("VHL") >= 0;
+                  boolean hasVHP = hasVH && instruction.indexOf("P") >= 0;
+                  boolean hasVL = instruction.indexOf("VL") >= 0;
+                  boolean hasVLP = hasVL && instruction.indexOf("P") >= 0;
+         if (hasRG || hasOP || hasLH || hasLL || hasVH || hasVL) {
+            for (int op=1; op<theTokenList.size(); op++) {
+               if (hasRG) {
+                  instruction = substitute(instruction, "RG"+op,theTokenList.get(op).getValue());
                }
-            }
-         // Substitute upper 16 bits of value after adding 1,2,3,4, (any single digit)
-         // Added by DPS on 22 Jan 2008 to fix "ble" and "bgt" bug [do not adjust for bit 15==1]
-            if ((index=instruction.indexOf("VHL"+op+"P"))>=0) {
-               String value = theTokenList.get(op).getValue();
-               int val = 0;
-               int add = instruction.charAt(index+5)-'0'; // amount to add: 1,2,3,4 (any single digit)
-               try { // KENV 1/6/05
-                  val = Binary.stringToInt(value) + add;
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
-                  }
-               instruction = substitute(instruction,"VHL"+op+"P"+add,String.valueOf(val >> 16));
-            }	         
-         // substitute upper 16 bits of value after adding 1,2,3,4, then adjust
-         // if necessary, if resulting bit 15 is 1 (see "extra" below)
-            if ((index=instruction.indexOf("VH"+op+"P"))>=0) {
-               String value = theTokenList.get(op).getValue();
-               int val = 0;
-               int add = instruction.charAt(index+4)-'0'; // amount to add: 1,2,3,4 (any single digit)
-               try { // KENV 1/6/05
-                  val = Binary.stringToInt(value) + add;
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
-                  }
-            	// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-            	// compensate if that is the case, we need to add 1 to the high 16 bits.
-               int extra = Binary.bitValue(val,15);
-               instruction = substitute(instruction,"VH"+op+"P"+add,String.valueOf((val >> 16)+extra));
-            }
-         // substitute upper 16 bits of value, adjusted if necessary (see "extra" below)
-         // NOTE: if VHnPm appears it will not match here; already substituted by code above
-            if (instruction.indexOf("VH"+op)>=0) {
-               String value = theTokenList.get(op).getValue();
-               int val = 0;
-               try {
-                  val = Binary.stringToInt(value);      // KENV   1/6/05
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
-                  }
-            	// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-            	// compensate if that is the case, we need to add 1 to the high 16 bits.
-               int extra = Binary.bitValue(val,15);
-               instruction = substitute(instruction,"VH"+op,String.valueOf((val >> 16)+extra));
-            }	
-         // substitute lower 16 bits of value after adding specified amount (1,2,3,4)
-            if ((index=instruction.indexOf("VL"+op+"P"))>=0) {
-               String value = theTokenList.get(op).getValue();
-               int val = 0;
-               int add = instruction.charAt(index+4)-'0'; // P is followed by 1,2,3,4(any single digit OK)
-               try {  // KENV 1/6/05
-                  val = Binary.stringToInt(value) + add;
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
-                  }
-               if ((instruction.length() > index+5) && (instruction.charAt(index+5) == 'U')) {
-                  instruction = substitute(instruction,"VL"+op+"P"+add+"U",String.valueOf(val & 0xffff));
+               if (hasOP) {
+                  instruction = substitute(instruction, "OP"+op,theTokenList.get(op).getValue());
                }
-               else {
-                  instruction = substitute(instruction,"VL"+op+"P"+add,String.valueOf(val << 16 >> 16));//val & 0xffff));
+            // substitute upper 16 bits of label address, after adding singe digit constant following P
+               if (hasLHP && (index=instruction.indexOf("LH"+op+"P"))>=0) {
+               // Label, last operand, has already been translated to address by symtab lookup
+                  String label = theTokenList.get(op).getValue();
+                  int addr = 0;
+                  int add = instruction.charAt(index+4)-48; // extract the digit following P
+                  try {
+                     addr = Binary.stringToInt(label) + add;    // KENV   1/6/05
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+               		// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
+               	// compensate if that is the case, we need to add 1 to the high 16 bits.
+                  int extra = Binary.bitValue(addr,15);
+                  instruction = substitute(instruction,"LH"+op+"P"+add,String.valueOf((addr >> 16)+extra));
                }
-            }
-         // substitute lower 16 bits of value.  NOTE: VLnPm already substituted by above code.
-            if ((index=instruction.indexOf("VL"+op))>=0) {
-               String value = theTokenList.get(op).getValue();
-               int val = 0;
-               try {
-                  val = Binary.stringToInt(value);      // KENV   1/6/05
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
+            // substitute upper 16 bits of label address
+            // NOTE: form LHnPm will not match here since it is discovered and substituted above.
+               if (hasLH && instruction.indexOf("LH"+op)>=0) {
+               // Label, last operand, has already been translated to address by symtab lookup
+                  String label = theTokenList.get(op).getValue();
+                  int addr = 0;
+                  try {
+                     addr = Binary.stringToInt(label);    // KENV   1/6/05
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+               		// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
+               	// compensate if that is the case, we need to add 1 to the high 16 bits.
+                  int extra = Binary.bitValue(addr,15);
+                  instruction = substitute(instruction,"LH"+op,String.valueOf((addr >> 16)+extra));
+               }
+            // substitute lower 16 bits of label address, after adding single digit that follows P
+               if (hasLLP && (index=instruction.indexOf("LL"+op+"P"))>=0) {
+               // label has already been translated to address by symtab lookup.
+                  String label = theTokenList.get(op).getValue();
+                  int addr = 0;
+                  int add = instruction.charAt(index+4)-48; // digit that follows P
+                  try {
+                     addr = Binary.stringToInt(label) + add;     // KENV   1/6/05
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+                  instruction = substitute(instruction,"LL"+op+"P"+add,String.valueOf(addr << 16 >> 16));//addr & 0xffff));
+               }	
+            // substitute lower 16 bits of label address. 
+            // NOTE: form LLnPm will not match here since it is discovered and substituted above.
+               if (hasLL && (index=instruction.indexOf("LL"+op))>=0) {
+               // label has already been translated to address by symtab lookup.
+                  String label = theTokenList.get(op).getValue();
+                  int addr = 0;
+                  try {
+                     addr = Binary.stringToInt(label);     // KENV   1/6/05
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+                  if ((instruction.length() > index+3) && (instruction.charAt(index+3) == 'U')) {
+                     instruction = substitute(instruction,"LL"+op+"U",String.valueOf(addr & 0xffff));
+                  } 
+                  else {
+                     instruction = substitute(instruction,"LL"+op,String.valueOf(addr << 16 >> 16));//addr & 0xffff));
                   }
-               if ((instruction.length() > index+3) && (instruction.charAt(index+3) == 'U')) {
-                  instruction = substitute(instruction,"VL"+op+"U",String.valueOf(val & 0xffff));
                }
-               else {
-                  instruction = substitute(instruction,"VL"+op,String.valueOf(val << 16 >> 16));//val & 0xffff));
+            // Substitute upper 16 bits of value after adding 1,2,3,4, (any single digit)
+            // Added by DPS on 22 Jan 2008 to fix "ble" and "bgt" bug [do not adjust for bit 15==1]
+               if (hasVHL && hasVHP && (index=instruction.indexOf("VHL"+op+"P"))>=0) {
+                  String value = theTokenList.get(op).getValue();
+                  int val = 0;
+                  int add = instruction.charAt(index+5)-'0'; // amount to add: 1,2,3,4 (any single digit)
+                  try { // KENV 1/6/05
+                     val = Binary.stringToInt(value) + add;
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+                  instruction = substitute(instruction,"VHL"+op+"P"+add,String.valueOf(val >> 16));
+               }	         
+            // substitute upper 16 bits of value after adding 1,2,3,4, then adjust
+            // if necessary, if resulting bit 15 is 1 (see "extra" below)
+               if (hasVHP && (index=instruction.indexOf("VH"+op+"P"))>=0) {
+                  String value = theTokenList.get(op).getValue();
+                  int val = 0;
+                  int add = instruction.charAt(index+4)-'0'; // amount to add: 1,2,3,4 (any single digit)
+                  try { // KENV 1/6/05
+                     val = Binary.stringToInt(value) + add;
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+               	// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
+               	// compensate if that is the case, we need to add 1 to the high 16 bits.
+                  int extra = Binary.bitValue(val,15);
+                  instruction = substitute(instruction,"VH"+op+"P"+add,String.valueOf((val >> 16)+extra));
                }
-            }
-         	// substitute upper 16 bits of 32 bit value
-            if (instruction.indexOf("VHL"+op)>=0) {
-            // value has to be second operand token.
-               String value = theTokenList.get(op).getValue(); // has to be token 2 position
-               int val = 0;
-               try {
-                  val = Binary.stringToInt(value);      // KENV   1/6/05
-               } 
-                   catch (NumberFormatException e) {
-                   // this won't happen...
+            // substitute upper 16 bits of value, adjusted if necessary (see "extra" below)
+            // NOTE: if VHnPm appears it will not match here; already substituted by code above
+               if (hasVH && instruction.indexOf("VH"+op)>=0) {
+                  String value = theTokenList.get(op).getValue();
+                  int val = 0;
+                  try {
+                     val = Binary.stringToInt(value);      // KENV   1/6/05
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+               	// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
+               	// compensate if that is the case, we need to add 1 to the high 16 bits.
+                  int extra = Binary.bitValue(val,15);
+                  instruction = substitute(instruction,"VH"+op,String.valueOf((val >> 16)+extra));
+               }	
+            // substitute lower 16 bits of value after adding specified amount (1,2,3,4)
+               if (hasVLP && (index=instruction.indexOf("VL"+op+"P"))>=0) {
+                  String value = theTokenList.get(op).getValue();
+                  int val = 0;
+                  int add = instruction.charAt(index+4)-'0'; // P is followed by 1,2,3,4(any single digit OK)
+                  try {  // KENV 1/6/05
+                     val = Binary.stringToInt(value) + add;
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+                  if ((instruction.length() > index+5) && (instruction.charAt(index+5) == 'U')) {
+                     instruction = substitute(instruction,"VL"+op+"P"+add+"U",String.valueOf(val & 0xffff));
                   }
-               instruction = substitute(instruction,"VHL"+op,String.valueOf(val >> 16));
+                  else {
+                     instruction = substitute(instruction,"VL"+op+"P"+add,String.valueOf(val << 16 >> 16));//val & 0xffff));
+                  }
+               }
+            // substitute lower 16 bits of value.  NOTE: VLnPm already substituted by above code.
+               if (hasVL && (index=instruction.indexOf("VL"+op))>=0) {
+                  String value = theTokenList.get(op).getValue();
+                  int val = 0;
+                  try {
+                     val = Binary.stringToInt(value);      // KENV   1/6/05
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+                  if ((instruction.length() > index+3) && (instruction.charAt(index+3) == 'U')) {
+                     instruction = substitute(instruction,"VL"+op+"U",String.valueOf(val & 0xffff));
+                  }
+                  else {
+                     instruction = substitute(instruction,"VL"+op,String.valueOf(val << 16 >> 16));//val & 0xffff));
+                  }
+               }
+            	// substitute upper 16 bits of 32 bit value
+               if (hasVHL && instruction.indexOf("VHL"+op)>=0) {
+               // value has to be second operand token.
+                  String value = theTokenList.get(op).getValue(); // has to be token 2 position
+                  int val = 0;
+                  try {
+                     val = Binary.stringToInt(value);      // KENV   1/6/05
+                  } 
+                      catch (NumberFormatException e) {
+                      // this won't happen...
+                     }
+                  instruction = substitute(instruction,"VHL"+op,String.valueOf(val >> 16));
+               }
             }
          }
          // substitute upper 16 bits of label address for "la"
@@ -566,30 +583,31 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// do this directly but I wanted to stay 1.4 compatible.
    	// Modified 12 July 2006 to "substitute all occurances", not just the first.
        private static String substitute(String original, String find, String replacement) { 
-         if (original.indexOf(find)<0 || find.equals(replacement)) {
-            return original;  // second condition prevents infinite loop below
+         int i = original.indexOf(find);
+         if (i < 0 || find.equals(replacement)) {
+            return original;
          }
-         int i;
-         String modified = original;
-         while ((i=modified.indexOf(find))>=0) {
-            modified = modified.substring(0, i) + replacement + modified.substring(i + find.length());
+         StringBuilder sb = new StringBuilder(original.length() + 16);
+         int start = 0;
+         int findLen = find.length();
+         while (i >= 0) {
+            sb.append(original, start, i).append(replacement);
+            start = i + findLen;
+            i = original.indexOf(find, start);
          }
-         return modified;
+         sb.append(original, start, original.length());
+         return sb.toString();
       }
    	
     	// Performs a String substitution, but will only substitute for the first match.
    	// Java 1.5 adds an overloaded String.replace method to do this directly but I 
    	// wanted to stay 1.4 compatible.
        private static String substituteFirst(String original, String find, String replacement) { 
-         if (original.indexOf(find)<0 || find.equals(replacement)) {
-            return original;  // second condition prevents infinite loop below
+         int i = original.indexOf(find);
+         if (i < 0 || find.equals(replacement)) {
+            return original;
          }
-         int i;
-         String modified = original;
-         if ((i=modified.indexOf(find))>=0) {
-            modified = modified.substring(0, i) + replacement + modified.substring(i + find.length());
-         }
-         return modified;
+         return original.substring(0, i) + replacement + original.substring(i + find.length());
       }
    
    

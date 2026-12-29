@@ -1450,13 +1450,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   {
                      int[] operands = statement.getOperands();
                      int value = RegisterFile.getValue(operands[1]);
-                     int leadingOnes = 0;
-                     int bitPosition = 31;
-                     while (Binary.bitValue(value,bitPosition)==1 && bitPosition>=0) {
-                        leadingOnes++;
-                        bitPosition--;
-                     }
-                     RegisterFile.updateRegister(operands[0], leadingOnes);
+                     RegisterFile.updateRegister(operands[0], Integer.numberOfLeadingZeros(~value));
                   }
                }));	
          instructionList.add(        
@@ -1471,13 +1465,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   {
                      int[] operands = statement.getOperands();
                      int value = RegisterFile.getValue(operands[1]);
-                     int leadingZeros = 0;
-                     int bitPosition = 31;
-                     while (Binary.bitValue(value,bitPosition)==0 && bitPosition>=0) {
-                        leadingZeros++;
-                        bitPosition--;
-                     }
-                     RegisterFile.updateRegister(operands[0], leadingZeros);
+                     RegisterFile.updateRegister(operands[0], Integer.numberOfLeadingZeros(value));
                   }
                }));				
          instructionList.add(        
@@ -3048,7 +3036,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         // used by parser to determine user program correct syntax.
          for (Instruction inst: instructionList)
          {
-            inst.createExampleTokenList();
+            if (inst.getTokenList() == null) {
+               inst.createExampleTokenList();
+            }
          }
 
 		 HashMap<Integer,HashMap<Integer,BasicInstruction>> maskMap = new HashMap<>();
@@ -3314,8 +3304,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 		}
 
 		public BasicInstruction find(int instr) {
-			int match = Integer.valueOf(instr & mask);
-			return matchMap.get(match);
+			return matchMap.get(instr & mask);
 		}
 	}
    }

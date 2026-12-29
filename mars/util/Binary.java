@@ -186,48 +186,46 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @return String with equivalent value in binary.
      **/    
        public static String hexStringToBinaryString(String value) {
-         String result = "";
-         // slice off leading Ox or 0X
-         if (value.indexOf("0x")==0 || value.indexOf("0X")==0) {
-            value = value.substring(2);
-         }
-         for (int digs = 0; digs < value.length(); digs++) {
+         // slice off leading 0x or 0X
+         int start = (value.length() >= 2 && value.charAt(0) == '0' && (value.charAt(1) == 'x' || value.charAt(1) == 'X')) ? 2 : 0;
+         StringBuilder result = new StringBuilder((value.length() - start) * 4);
+         for (int digs = start; digs < value.length(); digs++) {
             switch (value.charAt(digs)) {
-               case '0' : result += "0000"; 
+               case '0' : result.append("0000"); 
                   break;
-               case '1' : result += "0001"; 
+               case '1' : result.append("0001"); 
                   break;
-               case '2' : result += "0010"; 
+               case '2' : result.append("0010"); 
                   break;
-               case '3' : result += "0011"; 
+               case '3' : result.append("0011"); 
                   break;
-               case '4' : result += "0100"; 
+               case '4' : result.append("0100"); 
                   break;
-               case '5' : result += "0101"; 
+               case '5' : result.append("0101"); 
                   break;
-               case '6' : result += "0110"; 
+               case '6' : result.append("0110"); 
                   break;
-               case '7' : result += "0111"; 
+               case '7' : result.append("0111"); 
                   break;
-               case '8' : result += "1000"; 
+               case '8' : result.append("1000"); 
                   break;
-               case '9' : result += "1001"; 
+               case '9' : result.append("1001"); 
                   break;
-               case 'a' : case 'A' : result += "1010"; 
+               case 'a' : case 'A' : result.append("1010"); 
                   break;
-               case 'b' : case 'B' : result += "1011"; 
+               case 'b' : case 'B' : result.append("1011"); 
                   break;
-               case 'c' : case 'C' : result += "1100"; 
+               case 'c' : case 'C' : result.append("1100"); 
                   break;
-               case 'd' : case 'D' : result += "1101"; 
+               case 'd' : case 'D' : result.append("1101"); 
                   break;
-               case 'e' : case 'E' : result += "1110"; 
+               case 'e' : case 'E' : result.append("1110"); 
                   break;
-               case 'f' : case 'F' : result += "1111"; 
+               case 'f' : case 'F' : result.append("1111"); 
                   break;
             }
          }
-         return result;
+         return result.toString();
       }  
    
     /**
@@ -263,14 +261,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      */
        public static String intToHexString(int d)
       {
-         String leadingZero = new String("0");
-         String leadingX = new String("0x");
-         String t = Integer.toHexString(d);
-         while (t.length() < 8)
-            t = leadingZero.concat(t);
-            
-         t = leadingX.concat(t);   
-         return t;
+         char[] hex = new char[10];
+         hex[0] = '0';
+         hex[1] = 'x';
+         for (int i = 9; i >= 2; i--) {
+            hex[i] = chars[d & 0xF];
+            d >>>= 4;
+         }
+         return new String(hex);
       }
    
     /**
@@ -285,17 +283,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      */
        public static String intToHalfHexString(int d)
       {
-         String leadingZero = new String("0");
-         String leadingX = new String("0x");
-         String t = Integer.toHexString(d);
-         if (t.length() > 4) {
-            t = t.substring(t.length()-4, t.length());
+         char[] hex = new char[6];
+         hex[0] = '0';
+         hex[1] = 'x';
+         for (int i = 5; i >= 2; i--) {
+            hex[i] = chars[d & 0xF];
+            d >>>= 4;
          }
-         while (t.length() < 4)
-            t = leadingZero.concat(t);
-            
-         t = leadingX.concat(t);   
-         return t;
+         return new String(hex);
       }
    
    
@@ -353,60 +348,41 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      * @throws NumberFormatException if string cannot be translated into an int
      */
      
+       private static int hexDigitValue(char c) {
+         if (c >= '0' && c <= '9') return c - '0';
+         if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+         if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+         return -1;
+      }
+
        public static int stringToInt(String s) throws NumberFormatException {
-         String work = new String(s);
-         int result = 0;
-       // First, use Integer.decode().  This will validate most, but it flags
-       // valid hex two's complement values as exceptions.  We'll catch those and
-       // do our own validation.
-         try {
-            result = Integer.decode(s).intValue();
-         } 
-             catch (NumberFormatException nfe) {
-            // Multistep process toward validation of hex two's complement. 3-step test:
-            //   (1) exactly 10 characters long,
-            //   (2) starts with Ox or 0X,
-            //   (3) last 8 characters are valid hex digits.
-               work = work.toLowerCase();
-               if (work.length() == 10 && work.startsWith("0x")) {
-                  String bitString = "";
-                  int index;
-                  // while testing characters, build bit string to set up for binaryStringToInt
-                  for (int i=2; i<10; i++) {
-                     index = Arrays.binarySearch(chars, work.charAt(i));
-                     if (index < 0) {
-                        throw new NumberFormatException();
-                     }
-                     bitString = bitString + intToBinaryString(index,4);
-                  }
-                  result = binaryStringToInt(bitString);
-               }
-               /*  The following "else" composed by Jose Baiocchi Paredes, Oct 2009.  This new code 
-                   will correctly translate a string representing an unsigned decimal (not hex) 
-               	 value whose signed value is negative.  This is the decimal equivalent of the
-               	 "then" case just above.  The method was not used in this context until Release 3.6 
-               	 when background highlighting of the Data Segment was added.  Caused exceptions 
-               	 under certain conditions.
-                */
-               else if (!work.startsWith("0x")) {
-                  result = 0;
-                  for (int i=0; i<work.length(); i++) {
-                     char c = work.charAt(i);
-                     if ('0' <= c && c <='9') {
-                        result *= 10;
-                        result += c - '0';
-                     } 
-                     else {
-                        throw new NumberFormatException();
-                     }
-                  }
-               } 
-               /*  End of the Jose Paredes code */ 
-               else {
+         int len = s.length();
+         if (len == 10 && s.charAt(0) == '0' && (s.charAt(1) == 'x' || s.charAt(1) == 'X')) {
+            int result = 0;
+            for (int i = 2; i < 10; i++) {
+               int digit = hexDigitValue(s.charAt(i));
+               if (digit < 0) {
                   throw new NumberFormatException();
                }
+               result = (result << 4) | digit;
             }
-         return result;
+            return result;
+         }
+         try {
+            return Integer.decode(s).intValue();
+         } 
+             catch (NumberFormatException nfe) {
+               if (len == 0) {
+                  throw nfe;
+               }
+               for (int i = 0; i < len; i++) {
+                  char c = s.charAt(i);
+                  if (c < '0' || c > '9') {
+                     throw nfe;
+                  }
+               }
+               return Integer.parseUnsignedInt(s);
+            }
       }
    
    
@@ -422,38 +398,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
      */
      
        public static long stringToLong(String s) throws NumberFormatException {
-         String work = new String(s);
-         long result = 0;
-       // First, use Long.decode().  This will validate most, but it flags
-       // valid hex two's complement values as exceptions.  We'll catch those and
-       // do our own validation.
-         try {
-            result = Long.decode(s).longValue();
-         } 
-             catch (NumberFormatException nfe) {
-            // Multistep process toward validation of hex two's complement. 3-step test:
-            //   (1) exactly 18 characters long,
-            //   (2) starts with Ox or 0X,
-            //   (3) last 16 characters are valid hex digits.
-               work = work.toLowerCase();
-               if (work.length() == 18 && work.startsWith("0x")) {
-                  String bitString = "";
-                  int index;
-                  // while testing characters, build bit string to set up for binaryStringToInt
-                  for (int i=2; i<18; i++) {
-                     index = Arrays.binarySearch(chars, work.charAt(i));
-                     if (index < 0) {
-                        throw new NumberFormatException();
-                     }
-                     bitString = bitString + intToBinaryString(index,4);
-                  }
-                  result = binaryStringToLong(bitString);
-               } 
-               else {
+         int len = s.length();
+         if (len == 18 && s.charAt(0) == '0' && (s.charAt(1) == 'x' || s.charAt(1) == 'X')) {
+            long result = 0;
+            for (int i = 2; i < 18; i++) {
+               int digit = hexDigitValue(s.charAt(i));
+               if (digit < 0) {
                   throw new NumberFormatException();
                }
+               result = (result << 4) | digit;
             }
-         return result;
+            return result;
+         }
+         return Long.decode(s).longValue();
       }
    
    

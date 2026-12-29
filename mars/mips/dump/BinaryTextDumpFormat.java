@@ -2,6 +2,7 @@
 
    import mars.Globals;
    import mars.mips.hardware.*;
+   import mars.util.Binary;
    import java.io.*;
 /*
 Copyright (c) 2003-2008,  Pete Sanderson and Kenneth Vollmar
@@ -66,18 +67,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    */
        public void dumpMemoryRange(File file, int firstAddress, int lastAddress) 
         throws AddressErrorException, IOException {
-         PrintStream out = new PrintStream(new FileOutputStream(file));
-         String string = null;
+         PrintStream out = new PrintStream(new BufferedOutputStream(new FileOutputStream(file)));
          try {
             for (int address = firstAddress; address <= lastAddress; address += Memory.WORD_LENGTH_BYTES) {
                Integer temp = Globals.memory.getRawWordOrNull(address);
                if (temp == null) 
                   break;
-               string = Integer.toBinaryString(temp.intValue());
-               while (string.length() < 32) {
-                  string = '0' + string;
-               }
-               out.println(string);
+               out.println(Binary.intToBinaryString(temp.intValue()));
             }
          } 
          finally { 
