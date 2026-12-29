@@ -174,16 +174,26 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 // "stop" just means it is leaving execution state; this could be triggered
    	 // by Stop button, by Pause button, by Step button, by runtime exception, by
    	 // instruction count limit, by breakpoint, or by end of simulation (truly done).
+       private double getCurrentRunSpeed() {
+         return Globals.runSpeedPanelExists
+            ? RunSpeedPanel.getInstance().getRunSpeed()
+            : RunSpeedPanel.UNLIMITED_SPEED;
+      }
+
        private void notifyObserversOfExecutionStart(int maxSteps, int programCounter) {
-         this.setChanged();
-         this.notifyObservers(new SimulatorNotice(SimulatorNotice.SIMULATOR_START,
-            maxSteps, RunSpeedPanel.getInstance().getRunSpeed(), programCounter) );
+         if (this.countObservers() > 0) {
+            this.setChanged();
+            this.notifyObservers(new SimulatorNotice(SimulatorNotice.SIMULATOR_START,
+               maxSteps, getCurrentRunSpeed(), programCounter));
+         }
       }
    
        private void notifyObserversOfExecutionStop(int maxSteps, int programCounter) {
-         this.setChanged();
-         this.notifyObservers(new SimulatorNotice(SimulatorNotice.SIMULATOR_STOP,
-            maxSteps, RunSpeedPanel.getInstance().getRunSpeed(), programCounter) );
+         if (this.countObservers() > 0) {
+            this.setChanged();
+            this.notifyObservers(new SimulatorNotice(SimulatorNotice.SIMULATOR_STOP,
+               maxSteps, getCurrentRunSpeed(), programCounter));
+         }
       }
    	 
    	 
@@ -431,15 +441,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             	// schedule GUI update only if: there is in fact a GUI! AND
             	//                              using Run,  not Step (maxSteps > 1) AND
             	//                              running slowly enough for GUI to keep up
-               //if (Globals.getGui() != null && maxSteps != 1 &&             
-               if (interactiveGUIUpdater != null && maxSteps != 1 && 
-                          RunSpeedPanel.getInstance().getRunSpeed() < RunSpeedPanel.UNLIMITED_SPEED) {
-                  SwingUtilities.invokeLater(interactiveGUIUpdater);
-               }
-               if (Globals.getGui() != null || Globals.runSpeedPanelExists) { // OR added by DPS 24 July 2008 to enable speed control by stand-alone tool
-                  if (maxSteps != 1 && 
-                          RunSpeedPanel.getInstance().getRunSpeed() < RunSpeedPanel.UNLIMITED_SPEED) {
-                     try { Thread.sleep((int)(1000/RunSpeedPanel.getInstance().getRunSpeed())); // make sure it's never zero!
+               if (maxSteps != 1 && (interactiveGUIUpdater != null || Globals.getGui() != null || Globals.runSpeedPanelExists)) {
+                  double runSpeed = getCurrentRunSpeed();
+                  if (runSpeed < RunSpeedPanel.UNLIMITED_SPEED) {
+                     if (interactiveGUIUpdater != null) {
+                        SwingUtilities.invokeLater(interactiveGUIUpdater);
+                     }
+                     try {
+                        Thread.sleep((int)(1000 / runSpeed));
                      } 
                          catch (InterruptedException e) {}
                   }

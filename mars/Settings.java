@@ -1318,33 +1318,34 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        private boolean readSettingsFromPropertiesFile(String filename) {
          String settingValue;
          try {
+            Properties props = PropertiesFile.loadPropertiesFromFile(filename);
             for (int i=0; i<booleanSettingsKeys.length; i++) {
-               settingValue = Globals.getPropertyEntry(filename, booleanSettingsKeys[i]);
+               settingValue = props.getProperty(booleanSettingsKeys[i]);
                if (settingValue != null) {
                   booleanSettingsValues[i] = defaultBooleanSettingsValues[i] = Boolean.valueOf(settingValue).booleanValue();
                }
             }
             for (int i=0; i<stringSettingsKeys.length; i++) {
-               settingValue = Globals.getPropertyEntry(filename, stringSettingsKeys[i]);
+               settingValue = props.getProperty(stringSettingsKeys[i]);
                if (settingValue != null )
                   stringSettingsValues[i] = defaultStringSettingsValues[i] = settingValue;
             }        
             for (int i=0; i<fontFamilySettingsValues.length; i++) {
-               settingValue = Globals.getPropertyEntry(filename, fontFamilySettingsKeys[i]);
+               settingValue = props.getProperty(fontFamilySettingsKeys[i]);
                if (settingValue != null )
                   fontFamilySettingsValues[i] = defaultFontFamilySettingsValues[i] = settingValue;			
-               settingValue = Globals.getPropertyEntry(filename, fontStyleSettingsKeys[i]);
+               settingValue = props.getProperty(fontStyleSettingsKeys[i]);
                if (settingValue != null )
                   fontStyleSettingsValues[i] = defaultFontStyleSettingsValues[i] = settingValue;				
-               settingValue = Globals.getPropertyEntry(filename, fontSizeSettingsKeys[i]);
+               settingValue = props.getProperty(fontSizeSettingsKeys[i]);
                if (settingValue != null )
                   fontSizeSettingsValues[i] = defaultFontSizeSettingsValues[i] = settingValue;				
             }         
             for (int i=0; i<colorSettingsKeys.length; i++) {
-               settingValue = Globals.getPropertyEntry(filename, colorSettingsKeys[i]);
+               settingValue = props.getProperty(colorSettingsKeys[i]);
                if (settingValue != null )
                   colorSettingsValues[i] = defaultColorSettingsValues[i] = settingValue;
-               settingValue = Globals.getPropertyEntry(filename, DARK_MODE_PREFIX + colorSettingsKeys[i]);
+               settingValue = props.getProperty(DARK_MODE_PREFIX + colorSettingsKeys[i]);
                if (settingValue != null )
                   darkColorSettingsValues[i] = defaultDarkColorSettingsValues[i] = settingValue;
             }
