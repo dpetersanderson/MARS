@@ -72,12 +72,24 @@ public class Exceptions {
 	 *  @param cause The cause code (see Exceptions for a list)
 	 */
 	public static void setRegisters(int cause) {
+	  // After an exception in a delay slot the program continues with the branch before it, which registers its target again.
+	  boolean inDelaySlot = DelayedBranch.isTriggered();
+	  DelayedBranch.clear();
 	  // Set CAUSE register bits 2 thru 6 to cause value.  The "& 0xFFFFFC83" will set bits 2-6 and 8-9 to 0 while
 	  // keeping all the others.  Left-shift by 2 to put cause value into position then OR it in.  Bits 8-9 used to
 	  // identify devices for External Interrupt (8=keyboard,9=display).
-	  Coprocessor0.updateRegister(Coprocessor0.CAUSE,(Coprocessor0.getValue(Coprocessor0.CAUSE) & 0xFFFFFC83 | (cause << 2)));
-	  // When exception occurred, PC had already been incremented so need to subtract 4 here.
-	  Coprocessor0.updateRegister(Coprocessor0.EPC, RegisterFile.getProgramCounter()-Instruction.INSTRUCTION_LENGTH);
+	  int causeRegister = Coprocessor0.getValue(Coprocessor0.CAUSE) & 0xFFFFFC83 | (cause << 2);
+	  // If EXL is already 1, the exception occurred in the handler: BD and EPC still belong to the program it returns to.
+	  if (Binary.bitValue(Coprocessor0.getValue(Coprocessor0.STATUS), Coprocessor0.EXCEPTION_LEVEL) == 0) {
+	     // Set BD (Branch Delay) bit, bit position 31, in CAUSE register to 1 in a delay slot, otherwise to 0.
+	     causeRegister = inDelaySlot ? Binary.setBit(causeRegister, Coprocessor0.BRANCH_DELAY)
+	                                 : Binary.clearBit(causeRegister, Coprocessor0.BRANCH_DELAY);
+	     // When exception occurred, PC had already been incremented so need to subtract 4 here, in a delay slot
+	     // another 4 to get the address of the branch.
+	     Coprocessor0.updateRegister(Coprocessor0.EPC, RegisterFile.getProgramCounter()
+	                                                   - (inDelaySlot ? 2 : 1) * Instruction.INSTRUCTION_LENGTH);
+	  }
+	  Coprocessor0.updateRegister(Coprocessor0.CAUSE, causeRegister);
 	  // Set EXL (Exception Level) bit, bit position 1, in STATUS register to 1.
 	  Coprocessor0.updateRegister(Coprocessor0.STATUS, Binary.setBit(Coprocessor0.getValue(Coprocessor0.STATUS), Coprocessor0.EXCEPTION_LEVEL));
 	}

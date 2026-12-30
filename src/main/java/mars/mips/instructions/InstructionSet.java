@@ -872,6 +872,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         processBranch(operands[2]);
                      }
+                     else
+                     {
+                        processBranchNotTaken();
+                     }
                   }
                }));
          instructionList.add(
@@ -889,6 +893,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         processBranch(operands[2]);
                      }
+                     else
+                     {
+                        processBranchNotTaken();
+                     }
                   }
                }));
          instructionList.add(
@@ -904,6 +912,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (RegisterFile.getValue(operands[0]) >= 0)
                      {
                         processBranch(operands[1]);
+                     }
+                     else
+                     {
+                        processBranchNotTaken();
                      }
                   }
                }));
@@ -925,6 +937,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         processBranch(operands[1]);
                      }
+                     else
+                     {
+                        processBranchNotTaken();
+                     }
                   } 
                }));
          instructionList.add(
@@ -940,6 +956,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (RegisterFile.getValue(operands[0]) > 0)
                      {
                         processBranch(operands[1]);
+                     }
+                     else
+                     {
+                        processBranchNotTaken();
                      }
                   }
                }));
@@ -957,6 +977,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         processBranch(operands[1]);
                      }
+                     else
+                     {
+                        processBranchNotTaken();
+                     }
                   }
                }));
          instructionList.add(
@@ -972,6 +996,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (RegisterFile.getValue(operands[0]) < 0)
                      {
                         processBranch(operands[1]);
+                     }
+                     else
+                     {
+                        processBranchNotTaken();
                      }
                   }
                }));
@@ -992,6 +1020,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (condition)
                      {
                         processBranch(operands[1]);
+                     }
+                     else
+                     {
+                        processBranchNotTaken();
                      }
                   }
                }));
@@ -1941,6 +1973,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         processBranch(operands[0]);
                      }
+                     else
+                     {
+                        processBranchNotTaken();
+                     }
                   }
                }));
          instructionList.add(
@@ -1956,6 +1992,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (Coprocessor1.getConditionFlag(operands[0])==1)
                      {
                         processBranch(operands[1]);
+                     }
+                     else
+                     {
+                        processBranchNotTaken();
                      }
                   }
                }));
@@ -1973,6 +2013,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      {
                         processBranch(operands[0]);
                      }
+                     else
+                     {
+                        processBranchNotTaken();
+                     }
                   
                   }
                }));
@@ -1989,6 +2033,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (Coprocessor1.getConditionFlag(operands[0])==0)
                      {
                         processBranch(operands[1]);
+                     }
+                     else
+                     {
+                        processBranchNotTaken();
                      }
                   
                   }
@@ -3236,6 +3284,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 RegisterFile.getProgramCounter()
                   + (displacement << 2)); // - Instruction.INSTRUCTION_LENGTH);	
          }	 
+      }
+   
+   	/*
+   	 * Method to process a branch that is not taken.  It has a delay slot too, and
+   	 * the program continues with the instruction after it.
+   	 *
+   	 * Handles delayed branching if that setting is enabled.
+   	 */
+   	 
+       private void processBranchNotTaken() {
+         if (Globals.getSettings().getDelayedBranchingEnabled()) {
+            DelayedBranch.register(RegisterFile.getProgramCounter() + Instruction.INSTRUCTION_LENGTH);
+         } 
       }
    
    	/*

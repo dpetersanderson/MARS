@@ -35,7 +35,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * (1) When a runtime decision to branch is made (by either a branch or jump
  * instruction's simulate() method in InstructionSet), then if delayed branching
  * is enabled, the register() method is called with the branch target address but
- * the program counter is NOT set to the branch target address.
+ * the program counter is NOT set to the branch target address.  A branch that is
+ * not taken has a delay slot too: its target is the instruction after the delay slot.
  *
  * (2) At the end of that instruction cycle, the simulate() method in Simulator
  * will detect the registered branch, and set its trigger.  Don't do anything yet

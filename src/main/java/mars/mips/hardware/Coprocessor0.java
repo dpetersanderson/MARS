@@ -45,6 +45,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 		public static final int EPC    = 14;
 		
 		public static final int EXCEPTION_LEVEL = 1;  // bit position in STATUS register
+		public static final int BRANCH_DELAY = 31;  // bit position in CAUSE register
 		// bits 8-15 (mask for interrupt levels) all set, bit 4 (user mode) set,
 		// bit 1 (exception level) not set, bit 0 (interrupt enable) set.
 		public static final int DEFAULT_STATUS_VALUE = 0x0000FF11;

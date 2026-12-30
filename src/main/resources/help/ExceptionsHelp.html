@@ -39,9 +39,13 @@ registers or of a constant and a register:
 <li>When an exception occurs, 
   <ol>
   <li>Coprocessor 0 register $12 (status) bit 1 is set</li>
-  <li>Coprocessor 0 register $13 (cause) bits 2-6 are set to the exception type (codes below)</li>
+  <li>Coprocessor 0 register $13 (cause) bits 2-6 are set to the exception type (codes below).
+  Bit 31 (BD) is set to 1 if the instruction that triggered the exception is in a delay slot, otherwise to 0.</li>
   <li>Coprocessor 0 register $14 (epc) is set to the
-  address of the instruction that triggered the exception</li>
+  address of the instruction that triggered the exception.  If that instruction is in a delay slot,
+  it is set to the address of the branch or jump before it.</li>
+  <li>If Coprocessor 0 register $12 (status) bit 1 was already set, the exception occurred in the exception handler.  Register $14 (epc)
+  and bit 31 of register $13 (cause) are not changed then, they are still needed to return to the program.</li>
   <li>If the exception was caused by an invalid memory address, 
   Coprocessor 0 register $8 (vaddr) is set to the invalid address.</li>
   <li>Execution flow jumps to the MIPS
@@ -78,6 +82,18 @@ Program Counter, so be sure to increment $14 by 4 before returning
 to skip over the instruction that caused the exception.  The <tt>mfc0</tt>
 and <tt>mtc0</tt> instructions are used to read from and write to Coprocessor 0
 registers.</li>
+<li>The exception handler has to return with <tt>eret</tt>, not with a jump such as <tt>jr</tt>.  Only <tt>eret</tt> clears
+bit 1 of the Status register $12.  While it is set, $14 is not changed by the next exception, and the handler would return to
+the wrong instruction.</li>
+<li>If delayed branching is enabled, the exception handler should check bit 31 (BD) of the Cause
+register $13 before it changes $14.  If the bit is 1, do not increment $14 by 4: the instruction in the delay slot
+would be executed again, but the branch would be lost.  Remove the reason for the exception instead and return with $14 unchanged,
+then the branch and its delay slot are executed again.  The bit is the sign of the register, so <tt>bltz</tt>
+can be used to check it.</li>
+<li>If the exception handler returns with $14 unchanged and has not removed the reason for the exception, the same
+exception is triggered again, in an endless loop.  The reason cannot be removed for instructions that always trigger an
+exception, such as <tt>break</tt>.  In a delay slot the handler then has to determine itself where the branch or jump
+goes, and set $14 to that address.  It is easier to not write such instructions into a delay slot.</li>
    <li>Bits 8-15 of the Cause register $13 can also be used to indicate
    pending interrupts.  Currently this is used only by the Keyboard and
    Display Simulator Tool, where bit 8 represents a keyboard interrupt

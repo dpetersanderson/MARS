@@ -111,9 +111,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    
    /**
     *  Determine whether or not the next instruction to be executed is in a
-    *  "delay slot".  This means delayed branching is enabled, the branch
-    *  condition has evaluated true, and the next instruction executed will
-    *  be the one following the branch.  It is said to occupy the "delay slot."
+    *  "delay slot".  This means delayed branching is enabled, a branch (taken
+    *  or not) or jump was executed, and the next instruction executed will
+    *  be the one following it.  It is said to occupy the "delay slot."
     *  Normally programmers put a nop instruction here but it can be anything.  
     *
     *  @return true if next instruction is in delay slot, false otherwise.
@@ -286,8 +286,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
           private ProgramStatement handleFetchAddressError(AddressErrorException e, int badPC) {
             ErrorList el = new ErrorList();
             el.add(new ErrorMessage((MIPSprogram)null,0,0,"invalid program counter value: "+Binary.intToHexString(badPC)));
+            // Exceptions sets EPC and expects that PC is already incremented, as it is during the execution of an instruction.
+            RegisterFile.incrementPC();
             ProcessingException fetchException = new ProcessingException(el, e);
-            Coprocessor0.updateRegister(Coprocessor0.EPC, badPC);
             ProgramStatement exceptionHandler = null;
             try {
                exceptionHandler = Globals.memory.getStatement(Memory.exceptionHandlerAddress);
@@ -295,13 +296,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             catch (AddressErrorException aee) { }
             if (exceptionHandler != null) {
                RegisterFile.setProgramCounter(Memory.exceptionHandlerAddress);
-               DelayedBranch.clear();
                return exceptionHandler;
             }
+            RegisterFile.setProgramCounter(badPC);
             this.pe = fetchException;
             this.constructReturnReason = EXCEPTION;
             this.done = true;
-            DelayedBranch.clear();
             clearExternalInterrupt();
             SystemIO.resetFiles();
             return null;
@@ -433,13 +433,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                                catch (AddressErrorException aee) { } // will not occur with this well-known addres
                            if (exceptionHandler != null) {
                               RegisterFile.setProgramCounter(Memory.exceptionHandlerAddress);
-                              DelayedBranch.clear();
                            } 
                            else {
                               this.constructReturnReason = EXCEPTION;
                               this.pe = pe;
                               this.done = true;
-                              DelayedBranch.clear();
                               clearExternalInterrupt();
                               SystemIO.resetFiles(); // close any files opened in MIPS program
                               Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
