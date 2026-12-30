@@ -1723,7 +1723,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1 || operands[2]%2==1) {
-                        throw new ProcessingException(statement, "all registers must be even-numbered");
+                        throw new ProcessingException(statement, "all registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double add1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -1746,7 +1746,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1 || operands[2]%2==1) {
-                        throw new ProcessingException(statement, "all registers must be even-numbered");
+                        throw new ProcessingException(statement, "all registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double sub1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -1769,7 +1769,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1 || operands[2]%2==1) {
-                        throw new ProcessingException(statement, "all registers must be even-numbered");
+                        throw new ProcessingException(statement, "all registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double mul1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -1792,7 +1792,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1 || operands[2]%2==1) {
-                        throw new ProcessingException(statement, "all registers must be even-numbered");
+                        throw new ProcessingException(statement, "all registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double div1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -1815,7 +1815,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1 || operands[2]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double value = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -1847,7 +1847,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[1]%2==1) {
-                        throw new ProcessingException(statement, "second register must be even-numbered");
+                        throw new ProcessingException(statement, "second register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double doubleValue = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -1874,7 +1874,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[1]%2==1) {
-                        throw new ProcessingException(statement, "second register must be even-numbered");
+                        throw new ProcessingException(statement, "second register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double doubleValue = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -1898,7 +1898,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                     // carry out the MIPS and IEEE 754 standard (round to nearest/even).
                      int[] operands = statement.getOperands();
                      if (operands[1]%2==1) {
-                        throw new ProcessingException(statement, "second register must be even-numbered");
+                        throw new ProcessingException(statement, "second register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double doubleValue = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -1917,7 +1917,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[1]%2==1) {
-                        throw new ProcessingException(statement, "second register must be even-numbered");
+                        throw new ProcessingException(statement, "second register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double doubleValue = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -2112,7 +2112,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double op1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[0]+1),Coprocessor1.getValue(operands[0])));
@@ -2135,7 +2135,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[1]%2==1 || operands[2]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double op1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -2158,7 +2158,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   {
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double op1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[0]+1),Coprocessor1.getValue(operands[0])));
@@ -2181,7 +2181,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   {
                      int[] operands = statement.getOperands();
                      if (operands[1]%2==1 || operands[2]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double op1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -2204,7 +2204,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double op1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[0]+1),Coprocessor1.getValue(operands[0])));
@@ -2227,7 +2227,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[1]%2==1 || operands[2]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double op1 = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -2265,7 +2265,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                   	// I need only clear the high order bit of high word register!
                      Coprocessor1.updateRegister(operands[0]+1, 
@@ -2285,7 +2285,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1) {
-                        throw new ProcessingException(statement, "first register must be even-numbered");
+                        throw new ProcessingException(statement, "first register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                   	// convert single precision in $f1 to double stored in $f2
                      long result = Double.doubleToLongBits(
@@ -2305,7 +2305,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1) {
-                        throw new ProcessingException(statement, "first register must be even-numbered");
+                        throw new ProcessingException(statement, "first register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                   	// convert integer to double (interpret $f1 value as int?)
                      long result = Double.doubleToLongBits(
@@ -2326,7 +2326,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      int[] operands = statement.getOperands();
                   	// convert double precision in $f2 to single stored in $f1
                      if (operands[1]%2==1) {
-                        throw new ProcessingException(statement, "second register must be even-numbered");
+                        throw new ProcessingException(statement, "second register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double val = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -2360,7 +2360,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      int[] operands = statement.getOperands();
                   	// convert double precision in $f2 to integer stored in $f1
                      if (operands[1]%2==1) {
-                        throw new ProcessingException(statement, "second register must be even-numbered");
+                        throw new ProcessingException(statement, "second register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      double val = Double.longBitsToDouble(Binary.twoIntsToLong(
                               Coprocessor1.getValue(operands[1]+1),Coprocessor1.getValue(operands[1])));
@@ -2393,7 +2393,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      Coprocessor1.updateRegister(operands[0], Coprocessor1.getValue(operands[1]));
                      Coprocessor1.updateRegister(operands[0]+1, Coprocessor1.getValue(operands[1]+1));
@@ -2410,7 +2410,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      if (Coprocessor1.getConditionFlag(0)==0) {
                         Coprocessor1.updateRegister(operands[0], Coprocessor1.getValue(operands[1]));
@@ -2429,7 +2429,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      if (Coprocessor1.getConditionFlag(operands[2])==0) {
                         Coprocessor1.updateRegister(operands[0], Coprocessor1.getValue(operands[1]));
@@ -2448,7 +2448,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      if (Coprocessor1.getConditionFlag(0)==1) {
                         Coprocessor1.updateRegister(operands[0], Coprocessor1.getValue(operands[1]));
@@ -2467,7 +2467,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      if (Coprocessor1.getConditionFlag(operands[2])==1) {
                         Coprocessor1.updateRegister(operands[0], Coprocessor1.getValue(operands[1]));
@@ -2486,7 +2486,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      if (RegisterFile.getValue(operands[2])!=0) {
                         Coprocessor1.updateRegister(operands[0], Coprocessor1.getValue(operands[1]));
@@ -2505,7 +2505,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      if (RegisterFile.getValue(operands[2])==0) {
                         Coprocessor1.updateRegister(operands[0], Coprocessor1.getValue(operands[1]));
@@ -2647,7 +2647,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1 || operands[1]%2==1) {
-                        throw new ProcessingException(statement, "both registers must be even-numbered");
+                        throw new ProcessingException(statement, "both registers must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                   	// flip the sign bit of the second register (high order word) of the pair
                      int value = Coprocessor1.getValue(operands[1]+1);
@@ -2705,7 +2705,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1) {
-                        throw new ProcessingException(statement, "first register must be even-numbered");
+                        throw new ProcessingException(statement, "first register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      int address = RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16);
                   	// IF statement added by DPS 13-July-2011.
@@ -2761,7 +2761,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   { 
                      int[] operands = statement.getOperands();
                      if (operands[0]%2==1) {
-                        throw new ProcessingException(statement, "first register must be even-numbered");
+                        throw new ProcessingException(statement, "first register must be even-numbered", Exceptions.RESERVED_INSTRUCTION_EXCEPTION);
                      }
                      int address = RegisterFile.getValue(operands[2]) + (operands[1] << 16 >> 16);
                   	// IF statement added by DPS 13-July-2011.
