@@ -249,10 +249,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       catch (NumberFormatException e) {
                       // this won't happen...
                      }
-               		// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-               	// compensate if that is the case, we need to add 1 to the high 16 bits.
-                  int extra = Binary.bitValue(addr,15);
-                  instruction = substitute(instruction,"LH"+op+"P"+add,String.valueOf((addr >> 16)+extra));
+                  instruction = substitute(instruction,"LH"+op+"P"+add,String.valueOf(addressHi(addr)));
                }
             // substitute upper 16 bits of label address
             // NOTE: form LHnPm will not match here since it is discovered and substituted above.
@@ -266,10 +263,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       catch (NumberFormatException e) {
                       // this won't happen...
                      }
-               		// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-               	// compensate if that is the case, we need to add 1 to the high 16 bits.
-                  int extra = Binary.bitValue(addr,15);
-                  instruction = substitute(instruction,"LH"+op,String.valueOf((addr >> 16)+extra));
+                  instruction = substitute(instruction,"LH"+op,String.valueOf(addressHi(addr)));
                }
             // substitute lower 16 bits of label address, after adding single digit that follows P
                if (hasLLP && (index=instruction.indexOf("LL"+op+"P"))>=0) {
@@ -283,7 +277,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       catch (NumberFormatException e) {
                       // this won't happen...
                      }
-                  instruction = substitute(instruction,"LL"+op+"P"+add,String.valueOf(addr << 16 >> 16));//addr & 0xffff));
+                  instruction = substitute(instruction,"LL"+op+"P"+add,String.valueOf(addressLo(addr)));
                }	
             // substitute lower 16 bits of label address. 
             // NOTE: form LLnPm will not match here since it is discovered and substituted above.
@@ -298,10 +292,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       // this won't happen...
                      }
                   if ((instruction.length() > index+3) && (instruction.charAt(index+3) == 'U')) {
-                     instruction = substitute(instruction,"LL"+op+"U",String.valueOf(addr & 0xffff));
+                     instruction = substitute(instruction,"LL"+op+"U",String.valueOf(immediateLo(addr)));
                   } 
                   else {
-                     instruction = substitute(instruction,"LL"+op,String.valueOf(addr << 16 >> 16));//addr & 0xffff));
+                     instruction = substitute(instruction,"LL"+op,String.valueOf(addressLo(addr)));
                   }
                }
             // Substitute upper 16 bits of value after adding 1,2,3,4, (any single digit)
@@ -316,7 +310,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       catch (NumberFormatException e) {
                       // this won't happen...
                      }
-                  instruction = substitute(instruction,"VHL"+op+"P"+add,String.valueOf(val >> 16));
+                  instruction = substitute(instruction,"VHL"+op+"P"+add,String.valueOf(immediateHi(val)));
                }	         
             // substitute upper 16 bits of value after adding 1,2,3,4, then adjust
             // if necessary, if resulting bit 15 is 1 (see "extra" below)
@@ -330,10 +324,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       catch (NumberFormatException e) {
                       // this won't happen...
                      }
-               	// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-               	// compensate if that is the case, we need to add 1 to the high 16 bits.
-                  int extra = Binary.bitValue(val,15);
-                  instruction = substitute(instruction,"VH"+op+"P"+add,String.valueOf((val >> 16)+extra));
+                  instruction = substitute(instruction,"VH"+op+"P"+add,String.valueOf(addressHi(val)));
                }
             // substitute upper 16 bits of value, adjusted if necessary (see "extra" below)
             // NOTE: if VHnPm appears it will not match here; already substituted by code above
@@ -346,10 +337,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       catch (NumberFormatException e) {
                       // this won't happen...
                      }
-               	// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-               	// compensate if that is the case, we need to add 1 to the high 16 bits.
-                  int extra = Binary.bitValue(val,15);
-                  instruction = substitute(instruction,"VH"+op,String.valueOf((val >> 16)+extra));
+                  instruction = substitute(instruction,"VH"+op,String.valueOf(addressHi(val)));
                }	
             // substitute lower 16 bits of value after adding specified amount (1,2,3,4)
                if (hasVLP && (index=instruction.indexOf("VL"+op+"P"))>=0) {
@@ -363,10 +351,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       // this won't happen...
                      }
                   if ((instruction.length() > index+5) && (instruction.charAt(index+5) == 'U')) {
-                     instruction = substitute(instruction,"VL"+op+"P"+add+"U",String.valueOf(val & 0xffff));
+                     instruction = substitute(instruction,"VL"+op+"P"+add+"U",String.valueOf(immediateLo(val)));
                   }
                   else {
-                     instruction = substitute(instruction,"VL"+op+"P"+add,String.valueOf(val << 16 >> 16));//val & 0xffff));
+                     instruction = substitute(instruction,"VL"+op+"P"+add,String.valueOf(addressLo(val)));
                   }
                }
             // substitute lower 16 bits of value.  NOTE: VLnPm already substituted by above code.
@@ -380,10 +368,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       // this won't happen...
                      }
                   if ((instruction.length() > index+3) && (instruction.charAt(index+3) == 'U')) {
-                     instruction = substitute(instruction,"VL"+op+"U",String.valueOf(val & 0xffff));
+                     instruction = substitute(instruction,"VL"+op+"U",String.valueOf(immediateLo(val)));
                   }
                   else {
-                     instruction = substitute(instruction,"VL"+op,String.valueOf(val << 16 >> 16));//val & 0xffff));
+                     instruction = substitute(instruction,"VL"+op,String.valueOf(addressLo(val)));
                   }
                }
             	// substitute upper 16 bits of 32 bit value
@@ -397,7 +385,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                       catch (NumberFormatException e) {
                       // this won't happen...
                      }
-                  instruction = substitute(instruction,"VHL"+op,String.valueOf(val >> 16));
+                  instruction = substitute(instruction,"VHL"+op,String.valueOf(immediateHi(val)));
                }
             }
          }
@@ -412,7 +400,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 catch (NumberFormatException e) {
                    // this won't happen...
                }
-            instruction = substitute(instruction,"LHL",String.valueOf(addr >> 16));
+            instruction = substitute(instruction,"LHL",String.valueOf(immediateHi(addr)));
          }	
       
          // substitute upper 16 bits of label address after adding the digit that follows "P" and
@@ -431,10 +419,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 catch (NumberFormatException e) {
                    // this won't happen...
                }
-         		// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-         		// compensate if that is the case, we need to add 1 to the high 16 bits.
-            int extra = Binary.bitValue(addr,15);
-            instruction = substitute(instruction,"LHPAP"+add,String.valueOf((addr >> 16) + extra));
+            instruction = substitute(instruction,"LHPAP"+add,String.valueOf(addressHi(addr)));
          }		
          // substitute upper 16 bits of label address after adding constant e.g. here+4($s0)
       	// Address will be resolved using addition, so need to add 1 to upper half if bit 15 is 1.
@@ -451,10 +436,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 catch (NumberFormatException e) {
                    // this won't happen...
                }
-         		// If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
-         		// compensate if that is the case, we need to add 1 to the high 16 bits.
-            int extra = Binary.bitValue(addr,15);
-            instruction = substitute(instruction,"LHPA",String.valueOf((addr >> 16) + extra));
+            instruction = substitute(instruction,"LHPA",String.valueOf(addressHi(addr)));
          }	
          // substitute upper 16 bits of label address after adding constant e.g. here+4($s0)
       	// Address will be resolved using "ori", so DO NOT adjust upper 16 if bit 15 is 1.
@@ -471,7 +453,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 catch (NumberFormatException e) {
                    // this won't happen...
                }
-            instruction = substitute(instruction,"LHPN",String.valueOf(addr >> 16));
+            instruction = substitute(instruction,"LHPN",String.valueOf(immediateHi(addr)));
          }	
          // substitute lower 16 bits of label address after adding immediate value e.g. here+44($s0)
       	// and also adding the digit following LLPP in the spec.
@@ -489,7 +471,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 catch (NumberFormatException e) {
                    // this won't happen...
                }
-            instruction = substitute(instruction,"LLPP"+add,String.valueOf(addr << 16 >> 16));//addr & 0xffff));
+            instruction = substitute(instruction,"LLPP"+add,String.valueOf(addressLo(addr)));
          }
          // substitute lower 16 bits of label address after adding immediate value e.g. here+44($s0)
       	// NOTE: format LLPPm is recognized and substituted by the code above
@@ -507,10 +489,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                    // this won't happen...
                }
             if ((instruction.length() > index+3) && (instruction.charAt(index+3) == 'U')) {
-               instruction = substitute(instruction,"LLPU",String.valueOf(addr & 0xffff));
+               instruction = substitute(instruction,"LLPU",String.valueOf(immediateLo(addr)));
             }
             else {
-               instruction = substitute(instruction,"LLP",String.valueOf(addr << 16 >> 16));//addr & 0xffff));
+               instruction = substitute(instruction,"LLP",String.valueOf(addressLo(addr)));
             }
          }
       	// 23-Jan-2008 DPS.  Substitute correct constant branch offset depending on whether or not
@@ -578,6 +560,25 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          }
          return instruction;
       }
+
+    private static int immediateLo(int value) {
+        return value & 0xFFFF;
+    }
+
+    private static int immediateHi(int value) {
+        return value >>> 16;
+    }
+
+    private static int addressLo(int value) {
+        return (value << 16) >> 16;
+    }
+
+    private static int addressHi(int value) {
+        // If bit 15 is 1, that means lower 16 bits will become a negative offset!  To
+        // compensate if that is the case, we need to add 1 to the high 16 bits.
+        int extra = Binary.bitValue(value, 15);
+        return ((value >> 16) + extra) & 0xFFFF;
+    }
    
     	// Performs a String substitution.  Java 1.5 adds an overloaded String.replace method to 
    	// do this directly but I wanted to stay 1.4 compatible.
