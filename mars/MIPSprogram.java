@@ -258,12 +258,22 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    
        public List<MIPSprogram> prepareFilesForAssembly(List<String> filenames, String leadFilename, String exceptionHandler) throws ProcessingException {
          List<MIPSprogram> MIPSprogramsToAssemble = new ArrayList<>();
+         List<String> filesToPrepare = new ArrayList<>(filenames.size() + 1);
          int leadFilePosition = 0;
          if (exceptionHandler != null && exceptionHandler.length() > 0) {
-            filenames.add(0, exceptionHandler);
+            filesToPrepare.add(exceptionHandler);
             leadFilePosition = 1;
+            File handlerFile = new File(exceptionHandler);
+            for (String filename : filenames) {
+               if (!filename.equals(exceptionHandler) && !sameFile(handlerFile, new File(filename))) {
+                  filesToPrepare.add(filename);
+               }
+            }
          }
-         for (String filename : filenames) {
+         else {
+            filesToPrepare.addAll(filenames);
+         }
+         for (String filename : filesToPrepare) {
             MIPSprogram preparee = (filename.equals(leadFilename)) ? this : new MIPSprogram();
             preparee.readSource(filename);
             preparee.tokenize();
@@ -276,6 +286,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             }
          }
          return MIPSprogramsToAssemble;
+      }
+
+       private static boolean sameFile(File a, File b) {
+         try {
+            return a.getCanonicalFile().equals(b.getCanonicalFile());
+         }
+         catch (IOException e) {
+            return a.getAbsoluteFile().equals(b.getAbsoluteFile());
+         }
       }
    
    /**
@@ -308,6 +327,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
        public ErrorList assemble(List<MIPSprogram> MIPSprogramsToAssemble, boolean extendedAssemblerEnabled,
               boolean warningsAreErrors) throws ProcessingException {
          this.backStepper = null;
+         Simulator.clearExternalInterrupt();
          Assembler asm = new Assembler();
          this.machineList = asm.assemble(MIPSprogramsToAssemble, extendedAssemblerEnabled, warningsAreErrors);
          this.backStepper = new BackStepper();

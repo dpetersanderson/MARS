@@ -78,15 +78,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  **/
    	
        public static int updateRegister(String n, int val){
-		   int oldValue = 0;
          for (Register r: registers) {
             if(("$"+r.getNumber()).equals(n) || r.getName().equals(n)) {
-				   oldValue = r.getValue();
-               r.setValue(val);
-               break;
+               return updateRegister(r.getNumber(), val);
             }
          }
-			return oldValue;
+         return 0;
       }
       
    	/**

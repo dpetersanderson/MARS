@@ -277,7 +277,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                    && (Coprocessor0.getValue(Coprocessor0.STATUS) & 1)==1) {
                // interrupt-enabled bit is set in both Tranmitter Control and in
                // Coprocessor0 Status register, and Interrupt Level Bit is 0, so trigger external interrupt.
-                  mars.simulator.Simulator.externalInterruptingDevice = Exceptions.EXTERNAL_INTERRUPT_DISPLAY;
+                  mars.simulator.Simulator.raiseExternalInterrupt(Exceptions.EXTERNAL_INTERRUPT_DISPLAY);
                }
             }
          }
@@ -842,7 +842,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             	 && (Coprocessor0.getValue(Coprocessor0.STATUS) & 1)==1) {
                // interrupt-enabled bit is set in both Receiver Control and in
             	// Coprocessor0 Status register, and Interrupt Level Bit is 0, so trigger external interrupt.
-               mars.simulator.Simulator.externalInterruptingDevice = Exceptions.EXTERNAL_INTERRUPT_KEYBOARD;
+               mars.simulator.Simulator.raiseExternalInterrupt(Exceptions.EXTERNAL_INTERRUPT_KEYBOARD);
             }
          }
       

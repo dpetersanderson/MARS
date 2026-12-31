@@ -102,9 +102,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  **/
    	  
        public static void setRegisterToFloat(int reg, float val){
-         if(reg >= 0 && reg < registers.length) {
-            registers[reg].setValue(Float.floatToRawIntBits(val));
-         }
+         updateRegister(reg, Float.floatToRawIntBits(val));
       }
    
    	/**
@@ -127,9 +125,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  **/
    	  
        public static void setRegisterToInt(int reg, int val){
-         if(reg >= 0 && reg < registers.length) {
-            registers[reg].setValue(val);
-         }
+         updateRegister(reg, val);
       }
    
    
@@ -144,12 +140,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        public static void setRegisterPairToDouble(int reg, double val) 
                                     throws InvalidRegisterAccessException {
-         if (reg % 2 != 0) {
+         if (reg < 0 || reg >= registers.length - 1 || (reg & 1) != 0) {
             throw new InvalidRegisterAccessException();
          } 
          long bits = Double.doubleToRawLongBits(val); 
-         registers[reg+1].setValue(Binary.highOrderLongToInt(bits));  // high order 32 bits
-         registers[reg].setValue(Binary.lowOrderLongToInt(bits)); // low order 32 bits
+         updateRegister(reg+1, Binary.highOrderLongToInt(bits));  // high order 32 bits
+         updateRegister(reg, Binary.lowOrderLongToInt(bits)); // low order 32 bits
       }
    
    
@@ -179,11 +175,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        public static void setRegisterPairToLong(int reg, long val) 
                                     throws InvalidRegisterAccessException {
-         if (reg % 2 != 0) {
+         if (reg < 0 || reg >= registers.length - 1 || (reg & 1) != 0) {
             throw new InvalidRegisterAccessException();
          } 
-         registers[reg+1].setValue(Binary.highOrderLongToInt(val));  // high order 32 bits
-         registers[reg].setValue(Binary.lowOrderLongToInt(val)); // low order 32 bits
+         updateRegister(reg+1, Binary.highOrderLongToInt(val));  // high order 32 bits
+         updateRegister(reg, Binary.lowOrderLongToInt(val)); // low order 32 bits
       }
    
    
@@ -264,8 +260,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        public static double getDoubleFromRegisterPair(int reg) 
                                     throws InvalidRegisterAccessException {
-         double result = 0.0;
-         if (reg % 2 != 0) {
+         if (reg < 0 || reg >= registers.length - 1 || (reg & 1) != 0) {
             throw new InvalidRegisterAccessException();
          } 
          long bits = Binary.twoIntsToLong(registers[reg+1].getValue(),registers[reg].getValue());
@@ -296,8 +291,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        public static long getLongFromRegisterPair(int reg) 
                                     throws InvalidRegisterAccessException {
-         double result = 0.0;
-         if (reg % 2 != 0) {
+         if (reg < 0 || reg >= registers.length - 1 || (reg & 1) != 0) {
             throw new InvalidRegisterAccessException();
          } 
          return Binary.twoIntsToLong(registers[reg+1].getValue(),registers[reg].getValue());
