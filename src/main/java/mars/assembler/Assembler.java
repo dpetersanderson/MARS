@@ -233,13 +233,10 @@
                	// record this token's original source program and line #. Differs from final, if .include used
                   t.setOriginal(sourceLineList.get(i).getMIPSprogram(),sourceLineList.get(i).getLineNumber());
                }           	
-               List<ProgramStatement> statements = this.parseLine(tokenList.get(i),
+               this.parseLine(parsedList, tokenList.get(i),
                   sourceLineList.get(i).getSource(), 
                   sourceLineList.get(i).getLineNumber(), 
                   extendedAssemblerEnabled);
-               if (statements != null) {
-                  parsedList.addAll(statements);
-               }
             }
             if (inMacroSegment) {
                errors.add(new ErrorMessage(fileCurrentlyBeingAssembled,
@@ -351,8 +348,13 @@
                      TokenList newTokenList = pass2Tokenizer.tokenizeLine(sourceLine,
                         instruction, errors,false);
                      List<Instruction> instrMatches = this.matchInstruction(newTokenList.get(0));
-                     Instruction instr = OperandFormat.bestOperandMatch(newTokenList,
-                        instrMatches);
+                     if (instrMatches == null || instrMatches.isEmpty()) 
+                        continue;
+                     Instruction instr = OperandFormat.bestOperandMatch(newTokenList, instrMatches, true);
+                     if (instr == null) {
+                        OperandFormat.tokenOperandMatch(newTokenList, instrMatches.get(0), true, errors);
+                        continue;
+                     }
                   // Only first generated instruction is linked to original source
                      ProgramStatement ps = new ProgramStatement(
                         this.fileCurrentlyBeingAssembled,
@@ -434,17 +436,15 @@
     * directives, which includes initializing the data segment. This method is
     * invoked in the assembler first pass.
     * 
+    * @param statements List of ProgramStatements because parsing a macro expansion
+    *                   request will return a list of ProgramStatements expanded
     * @param tokenList
     * @param source
     * @param sourceLineNumber
     * @param extendedAssemblerEnabled
-    * @return List of ProgramStatements because parsing a macro expansion
-    *         request will return a list of ProgramStatements expanded
     */
-      private List<ProgramStatement> parseLine(TokenList tokenList, String source,
-       	int sourceLineNumber, boolean extendedAssemblerEnabled) { 
-      	
-         List<ProgramStatement> ret = Collections.emptyList();
+      private void parseLine(List<ProgramStatement> statements, TokenList tokenList, String source,
+       	int sourceLineNumber, boolean extendedAssemblerEnabled) {
       
          TokenList tokens = this.stripComment(tokenList);
       
@@ -457,7 +457,7 @@
             stripLabels(tokens);
          }
          if (tokens.isEmpty())
-            return null;
+            return;
       // Grab first (operator) token...
          Token token = tokens.get(0);
          TokenTypes tokenType = token.getType();
@@ -465,12 +465,12 @@
       // Let's handle the directives here...
          if (tokenType == TokenTypes.DIRECTIVE) {
             this.executeDirective(tokens);
-            return null;
+            return;
          }
       
       // don't parse if in macro segment
          if (inMacroSegment)
-            return null;
+            return;
       
       // SPIM-style macro calling:
          TokenList parenFreeTokens = tokens;
@@ -507,7 +507,6 @@
             //                      ret.addAll(statements);
             //                }
 
-               ret = new ArrayList<>();
                for (int i = macro.getFromLine() + 1; i < macro.getToLine(); i++) {
                  
                   String substituted = macro.getSubstitutedLine(i, tokens, counter, errors);
@@ -520,14 +519,12 @@
                      substituted = tokenList2.getProcessedLine();
                
                   // recursively parse lines of expanded macro
-                  List<ProgramStatement> statements = parseLine(tokenList2, "<" + (i-macro.getFromLine()+macro.getOriginalFromLine()) + "> "
+                  parseLine(statements, tokenList2, "<" + (i-macro.getFromLine()+macro.getOriginalFromLine()) + "> "
                      + substituted.trim(), sourceLineNumber, extendedAssemblerEnabled);
-                  if (statements != null)
-                     ret.addAll(statements);
                }
                macroPool.popFromCallStack();
             }
-            return ret;
+            return;
          }
       
       // DPS 14-July-2008
@@ -545,7 +542,7 @@
             errors.add(new ErrorMessage(ErrorMessage.WARNING, token.getSourceMIPSprogram(), token
                .getSourceLine(), token.getStartPos(), "MARS does not recognize the "
                + token.getValue() + " directive.  Ignored."));
-            return null;
+            return;
          }
       
       // The directives with lists (.byte, .double, .float, .half, .word, .ascii, .asciiz)
@@ -563,7 +560,7 @@
          			|| TokenTypes.isIntegerTokenType(tokenType) || TokenTypes
          				.isFloatingTokenType(tokenType))) {
             this.executeDirectiveContinuation(tokens);
-            return null;
+            return;
          }
       
       // If we are in the text segment, the variable "token" must now refer to
@@ -573,22 +570,14 @@
       // yet implemented.
          if (!this.inDataSegment) {
             List<Instruction> instrMatches = this.matchInstruction(token);
-            if (instrMatches == null)
-               return ret;
+            if (instrMatches == null || instrMatches.isEmpty())
+               return;
          // OK, we've got an operator match, let's check the operands.
-            Instruction inst = null;
-            boolean matched = false;
-            if (instrMatches.size() > 1) {
-               for (Instruction potentialMatch : instrMatches) {
-                  if (OperandFormat.tokenOperandMatch(tokens, potentialMatch, null)) {
-                     inst = potentialMatch;
-                     matched = true;
-                     break;
-                  }
-               }
-            }
-            if (inst == null) {
+            Instruction inst = OperandFormat.bestOperandMatch(tokens, instrMatches, false);
+            final boolean matched = inst != null;
+            if (! matched) {
                inst = instrMatches.get(0);
+               OperandFormat.tokenOperandMatch(tokens, inst, false, errors);
             }
          // Here's the place to flag use of extended (pseudo) instructions
          // when setting disabled.
@@ -597,7 +586,8 @@
                   token.getStartPos(),
                   "Extended (pseudo) instruction or format not permitted.  See Settings."));
             }
-            if (matched || OperandFormat.tokenOperandMatch(tokens, inst, errors)) {
+            
+            if (matched) {
                ProgramStatement programStatement = new ProgramStatement(this.fileCurrentlyBeingAssembled, source,
                   tokenList, tokens, inst, textAddress.get(), sourceLineNumber);
             // instruction length is 4 for all basic instruction, varies for extended instruction
@@ -608,10 +598,10 @@
                   instLength = ((ExtendedInstruction) inst).getCompactInstructionLength();
                }
                textAddress.increment(instLength);
-               return Collections.singletonList(programStatement);
+               statements.add(programStatement);
             }
          }
-         return null;
+         
       } // parseLine()
    
       private void detectLabels(TokenList tokens, Macro current) {
@@ -948,7 +938,7 @@
    // recognized as OPERATOR, there is a problem.
       private List<Instruction> matchInstruction(Token token) {
          if (token.getType() != TokenTypes.OPERATOR) {
-            if (token.getSourceMIPSprogram().getLocalMacroPool()
+            if (token.getSourceMIPSprogram() != null && token.getSourceMIPSprogram().getLocalMacroPool()
             	.matchesAnyMacroName(token.getValue()))
                this.errors.add(new ErrorMessage(token.getSourceMIPSprogram(), token
                   .getSourceLine(), token.getStartPos(), "forward reference or invalid parameters for macro \""
