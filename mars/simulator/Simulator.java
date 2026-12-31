@@ -5,7 +5,9 @@
    import mars.mips.hardware.*;
    import mars.mips.instructions.*;
    import java.util.*;
+   import java.util.concurrent.atomic.AtomicInteger;
    import javax.swing.*;
+   import java.awt.Component;
    import java.awt.event.*;
 	
 	/*
@@ -52,6 +54,28 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	// display 0xFFFF0008.  DPS 23 July 2008.
       public static final int NO_DEVICE = 0;
       public static volatile int externalInterruptingDevice = NO_DEVICE;
+      private static final AtomicInteger pendingExternalInterrupt = new AtomicInteger(NO_DEVICE);
+
+      public static void raiseExternalInterrupt(int deviceCode) {
+         pendingExternalInterrupt.set(deviceCode);
+      }
+
+      public static void clearExternalInterrupt() {
+         pendingExternalInterrupt.set(NO_DEVICE);
+         externalInterruptingDevice = NO_DEVICE;
+      }
+
+      private static int consumeExternalInterrupt() {
+         int deviceCode = pendingExternalInterrupt.getAndSet(NO_DEVICE);
+         if (deviceCode != NO_DEVICE) {
+            return deviceCode;
+         }
+         deviceCode = externalInterruptingDevice;
+         if (deviceCode != NO_DEVICE) {
+            externalInterruptingDevice = NO_DEVICE;
+         }
+         return deviceCode;
+      }
    	/** various reasons for simulate to end... */
       public static final int BREAKPOINT = 1;
       public static final int EXCEPTION  = 2;
@@ -112,17 +136,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     **/
     
        public boolean simulate(MIPSprogram p, int pc, int maxSteps, int[] breakPoints, AbstractAction actor) throws ProcessingException {
-         simulatorThread = new SimThread(p,pc,maxSteps,breakPoints,actor);
-         simulatorThread.start();
+         SimThread thread = new SimThread(p,pc,maxSteps,breakPoints,actor);
+         simulatorThread = thread;
+         thread.start();
       	
       	// Condition should only be true if run from command-line instead of GUI.
       	// If so, just stick around until execution thread is finished.
          if (actor == null) {
-            Object dun = simulatorThread.get(); // this should emulate join()
-            ProcessingException pe = simulatorThread.pe;
-            boolean done = simulatorThread.done;
+            Object dun = thread.get(); // this should emulate join()
+            ProcessingException pe = thread.pe;
+            boolean done = thread.done;
             if (done) SystemIO.resetFiles(); // close any files opened in MIPS progra
-            this.simulatorThread = null;
+            if (this.simulatorThread == thread) {
+               this.simulatorThread = null;
+            }
             if (pe != null) {
                throw pe;
             }
@@ -215,6 +242,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          private ProcessingException pe;
          private volatile boolean stop = false;
          private volatile AbstractAction stopper;
+         private final Object stopMonitor = new Object();
          private AbstractAction starter;
          private int constructReturnReason;
       
@@ -248,8 +276,35 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       	 * @param actor the Swing component responsible for this call.  
       	 */
           public void setStop(AbstractAction actor) {
-            stopper = actor; // before stop, because finished() uses it
-            stop = true;
+            synchronized (stopMonitor) {
+               stopper = actor; // before stop, because finished() uses it
+               stop = true;
+               stopMonitor.notifyAll();
+            }
+         }
+
+          private ProgramStatement handleFetchAddressError(AddressErrorException e, int badPC) {
+            ErrorList el = new ErrorList();
+            el.add(new ErrorMessage((MIPSprogram)null,0,0,"invalid program counter value: "+Binary.intToHexString(badPC)));
+            ProcessingException fetchException = new ProcessingException(el, e);
+            Coprocessor0.updateRegister(Coprocessor0.EPC, badPC);
+            ProgramStatement exceptionHandler = null;
+            try {
+               exceptionHandler = Globals.memory.getStatement(Memory.exceptionHandlerAddress);
+            }
+            catch (AddressErrorException aee) { }
+            if (exceptionHandler != null) {
+               RegisterFile.setProgramCounter(Memory.exceptionHandlerAddress);
+               DelayedBranch.clear();
+               return exceptionHandler;
+            }
+            this.pe = fetchException;
+            this.constructReturnReason = EXCEPTION;
+            this.done = true;
+            DelayedBranch.clear();
+            clearExternalInterrupt();
+            SystemIO.resetFiles();
+            return null;
          }
       	
       
@@ -284,20 +339,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                statement = Globals.memory.getStatement(RegisterFile.getProgramCounter());
             } 
                 catch (AddressErrorException e) {
-                  ErrorList el = new ErrorList();
-                  el.add(new ErrorMessage((MIPSprogram)null,0,0,"invalid program counter value: "+Binary.intToHexString(RegisterFile.getProgramCounter())));
-                  this.pe = new ProcessingException(el, e);
-						// Next statement is a hack.  Previous statement sets EPC register to ProgramCounter-4
-						// because it assumes the bad address comes from an operand so the ProgramCounter has already been
-						// incremented.  In this case, bad address is the instruction fetch itself so Program Counter has
-						// not yet been incremented.  We'll set the EPC directly here.  DPS 8-July-2013
-                  Coprocessor0.updateRegister(Coprocessor0.EPC, RegisterFile.getProgramCounter());
-                  this.constructReturnReason = EXCEPTION;
-                  this.done = true;
-                  DelayedBranch.clear();
-                  SystemIO.resetFiles(); // close any files opened in MIPS program
-                  Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
-                  return done;
+                  statement = handleFetchAddressError(e, RegisterFile.getProgramCounter());
+                  if (statement == null) {
+                     Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
+                     return done;
+                  }
                }
             int steps = 0;
          	
@@ -346,9 +392,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      Globals.program.getBackStepper().beginInstruction(pc);
                   }
                   try {                      
-                     if (Simulator.externalInterruptingDevice != NO_DEVICE) {
-                        int deviceInterruptCode = externalInterruptingDevice;
-                        Simulator.externalInterruptingDevice = NO_DEVICE;
+                     int deviceInterruptCode = consumeExternalInterrupt();
+                     if (deviceInterruptCode != NO_DEVICE) {
                         throw new ProcessingException(statement, "External Interrupt", deviceInterruptCode);
                      }
                      BasicInstruction instruction = (BasicInstruction)statement.getInstruction();
@@ -370,6 +415,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                            this.constructReturnReason = NORMAL_TERMINATION;
                            this.done = true;
                            DelayedBranch.clear();
+                           clearExternalInterrupt();
                            SystemIO.resetFiles(); // close any files opened in MIPS program
                            Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
                            return done; // execution completed without error.
@@ -394,6 +440,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                               this.pe = pe;
                               this.done = true;
                               DelayedBranch.clear();
+                              clearExternalInterrupt();
                               SystemIO.resetFiles(); // close any files opened in MIPS program
                               Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
                               return done;
@@ -447,10 +494,23 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                      if (interactiveGUIUpdater != null) {
                         SwingUtilities.invokeLater(interactiveGUIUpdater);
                      }
-                     try {
-                        Thread.sleep((int)(1000 / runSpeed));
-                     } 
-                         catch (InterruptedException e) {}
+                     long sleepMs = (long)(1000 / runSpeed);
+                     if (sleepMs > 0) {
+                        synchronized (stopMonitor) {
+                           if (!stop) {
+                              try {
+                                 stopMonitor.wait(sleepMs);
+                              }
+                              catch (InterruptedException e) {}
+                           }
+                        }
+                     }
+                     if (stop) {
+                        this.constructReturnReason = PAUSE_OR_STOP;
+                        this.done = false;
+                        Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
+                        return done;
+                     }
                   }
                }
                
@@ -461,20 +521,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   statement = Globals.memory.getStatement(RegisterFile.getProgramCounter());
                } 
                    catch (AddressErrorException e) {
-                     ErrorList el = new ErrorList();
-                     el.add(new ErrorMessage((MIPSprogram)null,0,0,"invalid program counter value: "+Binary.intToHexString(RegisterFile.getProgramCounter())));
-                     this.pe = new ProcessingException(el,e);
-						   // Next statement is a hack.  Previous statement sets EPC register to ProgramCounter-4
-						   // because it assumes the bad address comes from an operand so the ProgramCounter has already been
-						   // incremented.  In this case, bad address is the instruction fetch itself so Program Counter has
-						   // not yet been incremented.  We'll set the EPC directly here.  DPS 8-July-2013
-                     Coprocessor0.updateRegister(Coprocessor0.EPC, RegisterFile.getProgramCounter());
-                     this.constructReturnReason = EXCEPTION;
-                     this.done = true;
-                     DelayedBranch.clear();
-                     SystemIO.resetFiles(); // close any files opened in MIPS program
-                     Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
-                     return  done;
+                     statement = handleFetchAddressError(e, RegisterFile.getProgramCounter());
+                     if (statement == null) {
+                        Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
+                        return done;
+                     }
                   }
             }
             // DPS July 2007.  This "if" statement is needed for correct program
@@ -489,6 +540,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          	// "while" loop contains no "break;" statements.
             this.constructReturnReason = CLIFF_TERMINATION;
             this.done = true;
+            clearExternalInterrupt();
             SystemIO.resetFiles(); // close any files opened in MIPS program
             Simulator.getInstance().notifyObserversOfExecutionStop(maxSteps, pc);
             return done; // true;  // execution completed
@@ -527,7 +579,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   if ("Pause".equals(stopperName)) {
                      ((RunGoAction)starter).paused(done,constructReturnReason,pe);
                   }
-                  else if ("Stop".equals(stopperName)) {
+                  else {
                      ((RunGoAction)starter).stopped(pe,constructReturnReason);
                   }
                }
@@ -539,16 +591,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        private class UpdateGUI implements Runnable {
           public void run() {
-            if (Globals.getGui().getRegistersPane().getSelectedComponent() == 
-                                                     Globals.getGui().getMainPane().getExecutePane().getRegistersWindow()) {
-               Globals.getGui().getMainPane().getExecutePane().getRegistersWindow().updateRegisters();
-            } 
-            else {
-               Globals.getGui().getMainPane().getExecutePane().getCoprocessor1Window().updateRegisters();
+            ExecutePane executePane = Globals.getGui().getMainPane().getExecutePane();
+            Component selected = Globals.getGui().getRegistersPane().getSelectedComponent();
+            if (selected == executePane.getRegistersWindow()) {
+               executePane.getRegistersWindow().updateRegisters();
             }
-            Globals.getGui().getMainPane().getExecutePane().getDataSegmentWindow().updateValues();
-            Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().setCodeHighlighting(true);
-            Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().highlightStepAtPC();   
+            else if (selected == executePane.getCoprocessor1Window()) {
+               executePane.getCoprocessor1Window().updateRegisters();
+            }
+            else if (selected == executePane.getCoprocessor0Window()) {
+               executePane.getCoprocessor0Window().updateRegisters();
+            }
+            executePane.getDataSegmentWindow().updateValues();
+            executePane.getTextSegmentWindow().setCodeHighlighting(true);
+            executePane.getTextSegmentWindow().highlightStepAtPC();   
          }
       }
    

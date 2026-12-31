@@ -167,13 +167,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             }
             // now place a null word, the arg starting addresses, and arg count onto stack.
             int stackAddress = Memory.stackPointer;  // base address for runtime stack.
-            if (highAddress < Memory.stackPointer) {
-               // Based on current values for stackBaseAddress and stackPointer, this will
-               // only happen if the combined lengths of program arguments is greater than
-               // 0x7ffffffc - 0x7fffeffc = 0x00001000 = 4096 bytes.  In this case, set
-               // stackAddress to next lower word boundary minus 4 for clearance (since every
-               // byte from highAddress+1 is filled).
-               stackAddress = highAddress - (highAddress % Memory.WORD_LENGTH_BYTES) - Memory.WORD_LENGTH_BYTES; 
+            if (highAddress < Memory.stackPointer + Memory.WORD_LENGTH_BYTES - 1) {
+               stackAddress = (highAddress - (Memory.WORD_LENGTH_BYTES - 1)) & ~(Memory.WORD_LENGTH_BYTES - 1);
             }
             Globals.memory.set(stackAddress, 0, Memory.WORD_LENGTH_BYTES);  // null word for end of argv array
             stackAddress -= Memory.WORD_LENGTH_BYTES;

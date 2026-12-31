@@ -191,7 +191,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       public static int stackLimitAddress       = stackBaseAddress - 
       														  BLOCK_LENGTH_WORDS * BLOCK_TABLE_LENGTH * WORD_LENGTH_BYTES;
       public static int memoryMapLimitAddress   = memoryMapBaseAddress + 
-                                 					  BLOCK_LENGTH_WORDS * MMIO_TABLE_LENGTH * WORD_LENGTH_BYTES;  
+                                 					  BLOCK_LENGTH_WORDS * MMIO_TABLE_LENGTH * WORD_LENGTH_BYTES - 1;  
     // This will be a Singleton class, only one instance is ever created.  Since I know the 
     // Memory object is always needed, I'll go ahead and create it at the time of class loading.
     // (greedy rather than lazy instantiation).  The constructor is private and getInstance()
@@ -263,7 +263,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             								  BLOCK_LENGTH_WORDS * BLOCK_TABLE_LENGTH * WORD_LENGTH_BYTES);
          memoryMapLimitAddress   = Math.min(MemoryConfigurations.getCurrentConfiguration().getMemoryMapLimitAddress(),
                                       memoryMapBaseAddress + 
-                                 	  BLOCK_LENGTH_WORDS * MMIO_TABLE_LENGTH * WORD_LENGTH_BYTES);
+                                 	  BLOCK_LENGTH_WORDS * MMIO_TABLE_LENGTH * WORD_LENGTH_BYTES - 1);
       /*	System.out.println("dataSegmentLimitAddress "+Binary.intToHexString(dataSegmentLimitAddress));
       	System.out.println("textLimitAddress "+Binary.intToHexString(textLimitAddress));
       	System.out.println("kernelDataSegmentLimitAddress "+Binary.intToHexString(kernelDataSegmentLimitAddress));
@@ -362,11 +362,19 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (inDataSegment(address)) {
            // in data segment.  Will write one byte at a time, w/o regard to boundaries.
             relativeByteAddress = address - dataSegmentBaseAddress; // relative to data segment start, in bytes
+            if (relativeByteAddress + length > BLOCK_LENGTH_WORDS * BLOCK_TABLE_LENGTH * WORD_LENGTH_BYTES) {
+               throw new AddressErrorException("address out of range ",
+                  Exceptions.ADDRESS_EXCEPTION_STORE, address);
+            }
             oldValue = storeBytesInTable(dataBlockTable, relativeByteAddress, length, value);
          } 
          else if (inStackSegment(address)) {
            // in stack.  Handle similarly to data segment write, except relative byte
            // address calculated "backward" because stack addresses grow down from base.
+            if (address > stackBaseAddress + WORD_LENGTH_BYTES - length) {
+               throw new AddressErrorException("address out of range ",
+                  Exceptions.ADDRESS_EXCEPTION_STORE, address);
+            }
             relativeByteAddress = stackBaseAddress - address; 
             oldValue = storeBytesInTable(stackBlockTable, relativeByteAddress, length, value);
          } 
@@ -375,11 +383,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
            // DPS adaptation 5-Jul-2013: either throw or call, depending on setting
          
             if (Globals.getSettings().getBooleanSetting(Settings.SELF_MODIFYING_CODE_ENABLED)) {
-               ProgramStatement oldStatement = getStatementNoNotify(address);
-               if (oldStatement != null) {
-                  oldValue = oldStatement.getBinaryStatement();
-               }
-               setStatement(address, new ProgramStatement(value, address));
+               oldValue = storeOrFetchTextBytes(address, length, value, STORE);
             } 
             else {
                throw new AddressErrorException(
@@ -387,14 +391,22 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   Exceptions.ADDRESS_EXCEPTION_STORE, address);
             }
          } 
-         else if (address >= memoryMapBaseAddress && address < memoryMapLimitAddress) {
+         else if (inMemoryMapSegment(address)) {
            // memory mapped I/O.
             relativeByteAddress = address - memoryMapBaseAddress;
+            if (relativeByteAddress + length - 1 > memoryMapLimitAddress - memoryMapBaseAddress) {
+               throw new AddressErrorException("address out of range ",
+                  Exceptions.ADDRESS_EXCEPTION_STORE, address);
+            }
             oldValue = storeBytesInTable(memoryMapBlockTable, relativeByteAddress, length, value);
          }
          else if (inKernelDataSegment(address)) {
            // in kernel data segment.  Will write one byte at a time, w/o regard to boundaries.
             relativeByteAddress = address - kernelDataBaseAddress; // relative to data segment start, in bytes
+            if (relativeByteAddress + length > BLOCK_LENGTH_WORDS * BLOCK_TABLE_LENGTH * WORD_LENGTH_BYTES) {
+               throw new AddressErrorException("address out of range ",
+                  Exceptions.ADDRESS_EXCEPTION_STORE, address);
+            }
             oldValue = storeBytesInTable(kernelDataBlockTable, relativeByteAddress, length, value);
          } 
          else if (inKernelTextSegment(address)) {
@@ -464,7 +476,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                   Exceptions.ADDRESS_EXCEPTION_STORE, address);
             }
          } 
-         else if (address >= memoryMapBaseAddress && address < memoryMapLimitAddress) {
+         else if (inMemoryMapSegment(address)) {
            // memory mapped I/O.
             relative = (address - memoryMapBaseAddress) >> 2; // convert byte address to word
             oldValue = storeWordInTable(memoryMapBlockTable, relative, value);
@@ -618,25 +630,36 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (inDataSegment(address)) {
            // in data segment.  Will read one byte at a time, w/o regard to boundaries.
             relativeByteAddress = address - dataSegmentBaseAddress; // relative to data segment start, in bytes
+            if (relativeByteAddress + length > BLOCK_LENGTH_WORDS * BLOCK_TABLE_LENGTH * WORD_LENGTH_BYTES) {
+               throw new AddressErrorException("address out of range ",
+                  Exceptions.ADDRESS_EXCEPTION_LOAD, address);
+            }
             value = fetchBytesFromTable(dataBlockTable, relativeByteAddress, length);
          } 
          else if (inStackSegment(address)) {
            // in stack. Similar to data, except relative address computed "backward"
+            if (address > stackBaseAddress + WORD_LENGTH_BYTES - length) {
+               throw new AddressErrorException("address out of range ",
+                  Exceptions.ADDRESS_EXCEPTION_LOAD, address);
+            }
             relativeByteAddress = stackBaseAddress - address;
             value = fetchBytesFromTable(stackBlockTable, relativeByteAddress, length);
          } 
          
-         else if (address >= memoryMapBaseAddress && address < memoryMapLimitAddress) {
+         else if (inMemoryMapSegment(address)) {
            // memory mapped I/O.
             relativeByteAddress = address - memoryMapBaseAddress;
+            if (relativeByteAddress + length - 1 > memoryMapLimitAddress - memoryMapBaseAddress) {
+               throw new AddressErrorException("address out of range ",
+                  Exceptions.ADDRESS_EXCEPTION_LOAD, address);
+            }
             value = fetchBytesFromTable(memoryMapBlockTable, relativeByteAddress, length);
          }
          else if (inTextSegment(address)) {
            // Burch Mod (Jan 2013): replace throw with calls to getStatementNoNotify & getBinaryStatement 
            // DPS adaptation 5-Jul-2013: either throw or call, depending on setting
             if (Globals.getSettings().getBooleanSetting(Settings.SELF_MODIFYING_CODE_ENABLED)) {
-               ProgramStatement stmt = getStatementNoNotify(address);
-               value = stmt == null ? 0 : stmt.getBinaryStatement();
+               value = storeOrFetchTextBytes(address, length, 0, FETCH);
             } 
             else {
                throw new AddressErrorException(
@@ -647,6 +670,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          else if (inKernelDataSegment(address)) {
            // in kernel data segment.  Will read one byte at a time, w/o regard to boundaries.
             relativeByteAddress = address - kernelDataBaseAddress; // relative to data segment start, in bytes
+            if (relativeByteAddress + length > BLOCK_LENGTH_WORDS * BLOCK_TABLE_LENGTH * WORD_LENGTH_BYTES) {
+               throw new AddressErrorException("address out of range ",
+                  Exceptions.ADDRESS_EXCEPTION_LOAD, address);
+            }
             value = fetchBytesFromTable(kernelDataBlockTable, relativeByteAddress, length);
          } 
          else if (inKernelTextSegment(address)) {
@@ -702,7 +729,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             relative = (stackBaseAddress - address) >> 2; // convert byte address to words
             value = fetchWordFromTable(stackBlockTable, relative);
          }
-         else if (address >= memoryMapBaseAddress && address < memoryMapLimitAddress) {
+         else if (inMemoryMapSegment(address)) {
            // memory mapped I/O.
             relative = (address - memoryMapBaseAddress) >> 2;
             value = fetchWordFromTable(memoryMapBlockTable, relative);
@@ -787,6 +814,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                 catch (AddressErrorException aee) { 
                   value = null;               }
          }  
+         else if (inMemoryMapSegment(address)) {
+              // memory mapped I/O
+            relative = (address - memoryMapBaseAddress) >> 2; // convert byte address to words
+            value = fetchWordOrNullFromTable(memoryMapBlockTable, relative);
+         }
          else if (inKernelDataSegment(address)) {
               // in kernel data segment
             relative = (address - kernelDataBaseAddress) >> 2; // convert byte address to words
@@ -1001,7 +1033,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    
        // The word at stackLimitAddress is not part of the stack, so neither are its upper three bytes.
        private static boolean inStackSegment(int address) {
-         return address >= stackLimitAddress + WORD_LENGTH_BYTES && address <= stackBaseAddress;
+         return address >= stackLimitAddress + WORD_LENGTH_BYTES
+             && address <= stackBaseAddress + WORD_LENGTH_BYTES - 1;
       }
    
    /**
@@ -1062,7 +1095,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     *  false otherwise.
     */
        public static boolean inMemoryMapSegment(int address) {
-         return  address >= memoryMapBaseAddress && address < kernelHighAddress;
+         return address >= memoryMapBaseAddress && address <= memoryMapLimitAddress;
       }   
    
    
@@ -1270,6 +1303,54 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    // and block size.
    //	
    
+       private int storeOrFetchTextBytes(int address, int length, int value, boolean op) throws AddressErrorException {
+         if (length == WORD_LENGTH_BYTES && (address & 3) == 0) {
+            ProgramStatement stmt = getStatementNoNotify(address);
+            int currentWord = (stmt == null) ? 0 : stmt.getBinaryStatement();
+            if (op == STORE) {
+               setStatement(address, new ProgramStatement(value, address));
+            }
+            return currentWord;
+         }
+         int endAddress = address + length - 1;
+         if (endAddress < address || !inTextSegment(endAddress)) {
+            throw new AddressErrorException("address out of range ",
+               (op == STORE) ? Exceptions.ADDRESS_EXCEPTION_STORE : Exceptions.ADDRESS_EXCEPTION_LOAD, address);
+         }
+         int result = 0;
+         int loopStopper = 3 - length;
+         int currAddress = address;
+         int cachedWordAddr = -1;
+         int cachedWord = 0;
+         boolean dirty = false;
+         for (int bytePosInValue = 3; bytePosInValue > loopStopper; bytePosInValue--) {
+            int wordAddr = currAddress & ~3;
+            if (wordAddr != cachedWordAddr) {
+               if (dirty) {
+                  setStatement(cachedWordAddr, new ProgramStatement(cachedWord, cachedWordAddr));
+                  dirty = false;
+               }
+               ProgramStatement stmt = getStatementNoNotify(wordAddr);
+               cachedWord = (stmt == null) ? 0 : stmt.getBinaryStatement();
+               cachedWordAddr = wordAddr;
+            }
+            int bytePosInMem = currAddress & 3;
+            if (byteOrder == LITTLE_ENDIAN) {
+               bytePosInMem = 3 - bytePosInMem;
+            }
+            result = replaceByte(cachedWord, bytePosInMem, result, bytePosInValue);
+            if (op == STORE) {
+               cachedWord = replaceByte(value, bytePosInValue, cachedWord, bytePosInMem);
+               dirty = true;
+            }
+            currAddress++;
+         }
+         if (dirty) {
+            setStatement(cachedWordAddr, new ProgramStatement(cachedWord, cachedWordAddr));
+         }
+         return result;
+      }
+
        private int fetchBytesFromTable(int[][] blockTable, int relativeByteAddress, int length) {
          return storeOrFetchBytesInTable(blockTable, relativeByteAddress, length, 0, FETCH);
       }
