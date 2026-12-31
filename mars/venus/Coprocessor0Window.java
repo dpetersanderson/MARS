@@ -108,11 +108,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 * Clear highlight background color from any row currently highlighted.
    	 */
        public void clearHighlighting() {
+         boolean wasHighlighting = highlighting || highlightRow != -1;
          highlighting=false;
-         if (table != null) {
+         highlightRow = -1; // assure highlight will not occur upon re-assemble.
+         if (wasHighlighting && table != null) {
             table.tableChanged(new TableModelEvent(table.getModel()));
          }
-			highlightRow = -1; // assure highlight will not occur upon re-assemble.
       }   	
    	 
    	 /**
@@ -206,8 +207,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          int registerRow    = Coprocessor0.getRegisterPosition(register);
          if (registerRow < 0) 
             return; // not valid coprocessor0 register
+         int oldRow = this.highlightRow;
          this.highlightRow = registerRow;
-         table.tableChanged(new TableModelEvent(table.getModel()));
+         if (oldRow >= 0 && oldRow != this.highlightRow) {
+            table.tableChanged(new TableModelEvent(table.getModel(), oldRow));
+         }
+         table.tableChanged(new TableModelEvent(table.getModel(), this.highlightRow));
       }
    
    /*
@@ -319,7 +324,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             synchronized (Globals.memoryAndRegistersLock) {
                Coprocessor0.updateRegister(registers[row].getNumber(), val);
             }
-            int valueBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
+            ExecutePane executePane = Globals.getGui().getMainPane().getExecutePane();
+            executePane.markDirty();
+            int valueBase = executePane.getValueDisplayBase();
             data[row][col] = NumberDisplayBaseChooser.formatNumber(val, valueBase); 
             fireTableCellUpdated(row, col);
             return;
@@ -330,6 +337,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          * Update cell contents in table model.  Does not affect MIPS register.
          */
           private void setDisplayAndModelValueAt(Object value, int row, int col) {
+            if (value != null ? value.equals(data[row][col]) : data[row][col] == null) {
+               return;
+            }
             data[row][col] = value;
             fireTableCellUpdated(row, col);
          }

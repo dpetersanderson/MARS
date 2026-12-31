@@ -84,7 +84,35 @@
        public void add(String keyword, byte id)
       {
          int key = getStringMapKey(keyword);
-         map[key] = new Keyword(keyword.toCharArray(),id,map[key]);
+         char[] chars = keyword.toCharArray();
+         for (Keyword k = map[key]; k != null; k = k.next)
+         {
+            if (k.keyword.length == chars.length && matches(k.keyword, chars))
+            {
+               k.id = id;
+               return;
+            }
+         }
+         map[key] = new Keyword(chars, id, map[key]);
+      }
+
+       private boolean matches(char[] a, char[] b)
+      {
+         if (!ignoreCase)
+         {
+            for (int i = 0; i < a.length; i++)
+            {
+               if (a[i] != b[i])
+                  return false;
+            }
+            return true;
+         }
+         for (int i = 0; i < a.length; i++)
+         {
+            if (Character.toUpperCase(a[i]) != Character.toUpperCase(b[i]))
+               return false;
+         }
+         return true;
       }
    
    /**
@@ -111,16 +139,25 @@
    
        protected int getStringMapKey(String s)
       {
-         return (Character.toUpperCase(s.charAt(0)) +
-            Character.toUpperCase(s.charAt(s.length()-1)))
-            % mapLength;
+         int hash = 0;
+         int len = s.length();
+         for (int i = 0; i < len; i++)
+         {
+            hash = 31 * hash + Character.toUpperCase(s.charAt(i));
+         }
+         return (hash & 0x7fffffff) % mapLength;
       }
    
        protected int getSegmentMapKey(Segment s, int off, int len)
       {
-         return (Character.toUpperCase(s.array[off]) +
-            Character.toUpperCase(s.array[off + len - 1]))
-            % mapLength;
+         int hash = 0;
+         char[] array = s.array;
+         int end = off + len;
+         for (int i = off; i < end; i++)
+         {
+            hash = 31 * hash + Character.toUpperCase(array[i]);
+         }
+         return (hash & 0x7fffffff) % mapLength;
       }
    
    // private members

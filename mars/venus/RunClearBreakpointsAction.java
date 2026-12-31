@@ -64,6 +64,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 		  *  accordingly.
 		  */
        public void tableChanged(TableModelEvent e) {
+         int column = e.getColumn();
+         if (column != TableModelEvent.ALL_COLUMNS && column != TextSegmentWindow.BREAK_COLUMN) {
+            return;
+         }
          setEnabled(
             Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow().getBreakpointCount()>0);
       }

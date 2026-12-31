@@ -73,7 +73,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private boolean inDelaySlot; // Added 25 June 2007
    	
       private static String[] columnNames = {"Bkpt", "Address", "Code", "Basic", "Source"};
-      private static final int BREAK_COLUMN = 0;
+      static final int BREAK_COLUMN = 0;
       private static final int ADDRESS_COLUMN = 1;
       private static final int CODE_COLUMN = 2;
       private static final int BASIC_COLUMN = 3;
@@ -107,7 +107,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  *  Should convert the lines of code over to the table rows and columns.
    	  **/
        public  void setupTable(){
-         int addressBase = Globals.getGui().getMainPane().getExecutePane().getAddressDisplayBase();
+         ExecutePane executePane = Globals.getGui().getMainPane().getExecutePane();
+         executePane.markDirty();
+         int addressBase = executePane.getAddressDisplayBase();
          codeHighlighting = true;
          breakpointsEnabled = true;
          List<ProgramStatement> sourceStatementList = Globals.program.getMachineList();
@@ -253,11 +255,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (contentPane.getComponentCount() == 0) 
             return; // ignore if no content to change
          int addressBase = Globals.getGui().getMainPane().getExecutePane().getAddressDisplayBase();
-         int address;
-         String formattedAddress;
          for (int i=0; i<intAddresses.length; i++) {
-            formattedAddress = NumberDisplayBaseChooser.formatUnsignedInteger(intAddresses[i], addressBase);
-            table.getModel().setValueAt(formattedAddress, i, ADDRESS_COLUMN);
+            data[i][ADDRESS_COLUMN] = NumberDisplayBaseChooser.formatUnsignedInteger(intAddresses[i], addressBase);
+         }
+         if (intAddresses.length > 0) {
+            tableModel.fireTableChanged(new TableModelEvent(tableModel, 0, intAddresses.length - 1, ADDRESS_COLUMN));
          }
       }
    
@@ -269,26 +271,30 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          if (contentPane.getComponentCount() == 0) 
             return; // ignore if no content to change
          List<ProgramStatement> sourceStatementList = Globals.program.getMachineList();
-         for(int i=0; i < sourceStatementList.size(); i++) {
+         int count = sourceStatementList.size();
+         for(int i=0; i < count; i++) {
             // Loop has been extended to cover self-modifying code.  If code at this memory location has been
          	// modified at runtime, construct a ProgramStatement from the current address and binary code
          	// then display its basic code.  DPS 11-July-2013
             if (executeMods.get(i) == null) { // not modified, so use original logic.
                ProgramStatement statement = sourceStatementList.get(i); 
-               table.getModel().setValueAt(statement.getPrintableBasicAssemblyStatement(), i, BASIC_COLUMN);
+               data[i][BASIC_COLUMN] = statement.getPrintableBasicAssemblyStatement();
             }
             else { 
                try {
                   ProgramStatement statement = new ProgramStatement(
-                     mars.util.Binary.stringToInt((String)table.getModel().getValueAt(i,CODE_COLUMN)),
-                     mars.util.Binary.stringToInt((String)table.getModel().getValueAt(i,ADDRESS_COLUMN))
+                     mars.util.Binary.stringToInt((String)data[i][CODE_COLUMN]),
+                     intAddresses[i]
                      ); 
-                  table.getModel().setValueAt(statement.getPrintableBasicAssemblyStatement(), i, BASIC_COLUMN);					
+                  data[i][BASIC_COLUMN] = statement.getPrintableBasicAssemblyStatement();
                } 
                    catch (NumberFormatException e) { // should never happen but just in case...
-                     table.getModel().setValueAt("", i, BASIC_COLUMN);
+                     data[i][BASIC_COLUMN] = "";
                   }
             }
+         }
+         if (count > 0) {
+            tableModel.fireTableChanged(new TableModelEvent(tableModel, 0, count - 1, BASIC_COLUMN));
          }
       }
    
@@ -470,11 +476,16 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 * updates the display of the breakpoint column.
    	 */
        public void clearAllBreakpoints() {
-         for(int i=0; i < tableModel.getRowCount(); i++){
+         boolean changed = false;
+         int rowCount = tableModel.getRowCount();
+         for(int i=0; i < rowCount; i++){
             if (((Boolean)data[i][BREAK_COLUMN]).booleanValue())  {
-            // must use this method to assure display updated and listener notified
-               tableModel.setValueAt(Boolean.FALSE, i, BREAK_COLUMN);
+               data[i][BREAK_COLUMN] = Boolean.FALSE;
+               changed = true;
             }         
+         }
+         if (changed) {
+            tableModel.fireTableChanged(new TableModelEvent(tableModel, 0, rowCount - 1, BREAK_COLUMN));
          }
       	// Handles an obscure situation: if you click to set some breakpoints then "immediately" clear them
       	// all using the shortcut (CTRL-K), the last checkmark set is not removed even though the breakpoint

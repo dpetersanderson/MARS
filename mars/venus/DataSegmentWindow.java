@@ -73,6 +73,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private volatile boolean addressHighlighting = false;
       private boolean asciiDisplay = false;
       private int addressRow, addressColumn, addressRowFirstAddress;
+      private int[] rowFirstAddresses = new int[NUMBER_OF_ROWS];
       private boolean tableUpdatesSuspended = false;
       private Settings settings;
    	
@@ -223,7 +224,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          }
          this.addressRow = rowColumn.x;
          this.addressColumn = rowColumn.y; 
-         this.addressRowFirstAddress = Binary.stringToInt(dataTable.getValueAt(this.addressRow,ADDRESS_COLUMN).toString());
+         this.addressRowFirstAddress = rowFirstAddresses[this.addressRow];
       //System.out.println("Address "+Binary.intToHexString(address)+" becomes row "+ addressRow + " column "+addressColumn+
       //" starting addr "+dataTable.getValueAt(this.addressRow,ADDRESS_COLUMN));
          // Tell the system that table contents have changed.  This will trigger re-rendering 
@@ -419,6 +420,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          int addressBase = Globals.getGui().getMainPane().getExecutePane().getAddressDisplayBase();
          int address = this.homeAddress;
          for(int row=0; row<NUMBER_OF_ROWS; row++){
+            rowFirstAddresses[row] = address;
             dataData[row][ADDRESS_COLUMN] = NumberDisplayBaseChooser.formatUnsignedInteger(address, addressBase);
             for (int column=1; column<NUMBER_OF_COLUMNS; column++) {
                try {
@@ -463,6 +465,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 * Generates and displays fresh table, typically done upon successful assembly.
    	 */   	
       public void setupTable(){
+         Globals.getGui().getMainPane().getExecutePane().markDirty();
          tablePanel.removeAll();
          tablePanel.add(generateDataPanel()); 
          contentPane.add(tablePanel);
@@ -511,6 +514,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          int addressBase = Globals.getGui().getMainPane().getExecutePane().getAddressDisplayBase();
          int address = firstAddr;
          for (int row=0; row<NUMBER_OF_ROWS; row++) {
+            rowFirstAddresses[row] = address;
             dataData[row][ADDRESS_COLUMN] = NumberDisplayBaseChooser.formatUnsignedInteger(address, addressBase);
             for (int column=1; column<NUMBER_OF_COLUMNS; column++) {
                dataData[row][column] = NumberDisplayBaseChooser.formatNumber(getDisplayWord(address), valueBase);
@@ -560,12 +564,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             return; // ignore if no content to change
          int addressBase = Globals.getGui().getMainPane().getExecutePane().getAddressDisplayBase();
          int address = this.firstAddress;
-         String formattedAddress;
          for(int i=0; i<NUMBER_OF_ROWS; i++) {
-            formattedAddress = NumberDisplayBaseChooser.formatUnsignedInteger(address, addressBase);
-            ((DataTableModel)dataTable.getModel()).setDisplayAndModelValueAt(formattedAddress, i, 0);
+            rowFirstAddresses[i] = address;
+            dataData[i][ADDRESS_COLUMN] = NumberDisplayBaseChooser.formatUnsignedInteger(address, addressBase);
             address += BYTES_PER_ROW;
          }
+         DataTableModel model = (DataTableModel) dataTable.getModel();
+         model.fireTableChanged(new TableModelEvent(model, 0, NUMBER_OF_ROWS - 1, ADDRESS_COLUMN));
       	// column headers include address offsets, so translate them too
          for (int i=1; i<NUMBER_OF_COLUMNS; i++) {
             dataTable.getColumnModel().getColumn(i).setHeaderValue(getHeaderStringForColumn(i, addressBase));
@@ -595,12 +600,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
       public void resetValues(){
          int valueBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
-         TableModel dataModel = dataTable.getModel();
+         String zero = NumberDisplayBaseChooser.formatNumber(0, valueBase);
          for (int row=0; row<NUMBER_OF_ROWS; row++) {
             for (int column=1; column<NUMBER_OF_COLUMNS; column++) {
-               ((DataTableModel)dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(0, valueBase),row,column);
+               dataData[row][column] = zero;
             }
          }
+         ((DataTableModel)dataTable.getModel()).fireTableRowsUpdated(0, NUMBER_OF_ROWS - 1);
          disableAllButtons();
       }
    
@@ -1005,8 +1011,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
                                     isSelected, hasFocus, row, column);
          	
             cell.setHorizontalAlignment(SwingConstants.RIGHT);
-            int rowFirstAddress = Binary.stringToInt(table.getValueAt(row,ADDRESS_COLUMN).toString());
-            if (settings.getDataSegmentHighlighting() && addressHighlighting  && rowFirstAddress==addressRowFirstAddress && column==addressColumn) {
+            if (settings.getDataSegmentHighlighting() && addressHighlighting && column == addressColumn && rowFirstAddresses[row] == addressRowFirstAddress) {
                cell.setBackground( settings.getColorSettingByPosition(Settings.DATASEGMENT_HIGHLIGHT_BACKGROUND) );
                cell.setForeground( settings.getColorSettingByPosition(Settings.DATASEGMENT_HIGHLIGHT_FOREGROUND) );
                cell.setFont( settings.getFontByPosition(Settings.DATASEGMENT_HIGHLIGHT_FONT) );
