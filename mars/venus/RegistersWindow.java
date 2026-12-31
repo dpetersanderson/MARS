@@ -116,11 +116,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 * Clear highlight background color from any cell currently highlighted.
    	 */
        public void clearHighlighting() {
+         boolean wasHighlighting = highlighting || highlightRow != -1;
          highlighting=false;
-         if (table != null) {
+         highlightRow = -1; // assure highlight will not occur upon re-assemble.
+         if (wasHighlighting && table != null) {
             table.tableChanged(new TableModelEvent(table.getModel()));
          }
-			highlightRow = -1; // assure highlight will not occur upon re-assemble.
       }
    	 
    	 /**
@@ -214,12 +215,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	*  @param register Register object corresponding to row to be selected.
    	*/
        void highlightCellForRegister(Register register) {
+         int oldRow = this.highlightRow;
          this.highlightRow = register.getNumber();
-         // Tell the system that table contents have changed.  This will trigger re-rendering 
-      	// during which cell renderers are obtained.  The row of interest (identified by 
-      	// instance variabls this.registerRow) will get a renderer
-      	// with highlight background color and all others get renderer with default background. 
-         table.tableChanged(new TableModelEvent(table.getModel()));
+         if (oldRow >= 0 && oldRow != this.highlightRow) {
+            table.tableChanged(new TableModelEvent(table.getModel(), oldRow));
+         }
+         if (this.highlightRow >= 0) {
+            table.tableChanged(new TableModelEvent(table.getModel(), this.highlightRow));
+         }
       }
    	
    /*
@@ -334,7 +337,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             synchronized (Globals.memoryAndRegistersLock) {
                RegisterFile.updateRegister(row, val);
             }
-            int valueBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
+            ExecutePane executePane = Globals.getGui().getMainPane().getExecutePane();
+            executePane.markDirty();
+            int valueBase = executePane.getValueDisplayBase();
             data[row][col] = NumberDisplayBaseChooser.formatNumber(val, valueBase); 
             fireTableCellUpdated(row, col);
             return;
@@ -345,6 +350,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          * Update cell contents in table model.  Does not affect MIPS register.
          */
           private void setDisplayAndModelValueAt(Object value, int row, int col) {
+            if (value != null ? value.equals(data[row][col]) : data[row][col] == null) {
+               return;
+            }
             data[row][col] = value;
             fireTableCellUpdated(row, col);
          }

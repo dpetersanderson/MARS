@@ -122,7 +122,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          else { 
             checkBox.setSelected(false); 
             Coprocessor1.clearConditionFlag(i);
-         } 
+         }
+         Globals.getGui().getMainPane().getExecutePane().markDirty();
       } 
     
     /**
@@ -167,11 +168,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 * Clear highlight background color from any row currently highlighted.
    	 */
        public void clearHighlighting() {
+         boolean wasHighlighting = highlighting || highlightRow != -1;
          highlighting=false;
-         if (table != null) {
+         highlightRow = -1; // assure highlight will not occur upon re-assemble.
+         if (wasHighlighting && table != null) {
             table.tableChanged(new TableModelEvent(table.getModel()));
          }
-			highlightRow = -1; // assure highlight will not occur upon re-assemble.
       }  
    
    	 /**
@@ -207,7 +209,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	
        private void updateConditionFlagDisplay() {
          for (int i=0; i<conditionFlagCheckBox.length; i++) {
-            conditionFlagCheckBox[i].setSelected((Coprocessor1.getConditionFlag(i)==0)? false : true);
+            boolean selected = Coprocessor1.getConditionFlag(i) != 0;
+            if (conditionFlagCheckBox[i].isSelected() != selected) {
+               conditionFlagCheckBox[i].setSelected(selected);
+            }
          }
       }
    	
@@ -286,8 +291,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	*  @param register Register object corresponding to row to be selected.
    	*/
        void highlightCellForRegister(Register register) {
+         int oldRow = this.highlightRow;
          this.highlightRow = register.getNumber();
-         table.tableChanged(new TableModelEvent(table.getModel()));
+         if (oldRow >= 0 && oldRow != this.highlightRow) {
+            table.tableChanged(new TableModelEvent(table.getModel(), oldRow));
+         }
+         if (this.highlightRow >= 0) {
+            table.tableChanged(new TableModelEvent(table.getModel(), this.highlightRow));
+         }
       	/*
          int registerColumn = FLOAT_COLUMN;
          registerColumn = table.convertColumnIndexToView(registerColumn); 
@@ -402,7 +413,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       	* value is valid, MIPS register is updated.
          */
           public void setValueAt(Object value, int row, int col) {
-            int valueBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
+            ExecutePane executePane = Globals.getGui().getMainPane().getExecutePane();
+            executePane.markDirty();
+            int valueBase = executePane.getValueDisplayBase();
             float fVal;
             double dVal;
             String sVal = (String) value;
@@ -477,6 +490,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          * Update cell contents in table model.  Does not affect MIPS register.
          */
           private void setDisplayAndModelValueAt(Object value, int row, int col) {
+            if (value != null ? value.equals(data[row][col]) : data[row][col] == null) {
+               return;
+            }
             data[row][col] = value;
             fireTableCellUpdated(row, col);
          }

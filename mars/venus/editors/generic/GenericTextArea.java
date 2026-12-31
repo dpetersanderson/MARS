@@ -336,40 +336,72 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    * @return the number of occurrences that were matched and replaced.
    */
        public int doReplaceAll(String find, String replace, boolean caseSensitive) {
-         int nextPosn = 0;
-         int findPosn = 0; // *** begin at start of text
+         if (find == null || find.length() == 0) {
+            return 0;
+         }
+         String text = sourceCode.getText();
+         int textLen = text.length();
+         int findLen = find.length();
+         if (textLen < findLen) {
+            return 0;
+         }
+         String searchSource = caseSensitive ? text : text.toLowerCase();
+         String searchTarget = caseSensitive ? find : find.toLowerCase();
+         boolean directIndex = caseSensitive || (searchSource.length() == textLen && searchTarget.length() == findLen);
+         int searchPos = 0;
+         int firstMatchStart = -1;
+         int lastMatchEnd = -1;
          int replaceCount = 0;
-         compoundEdit = null; // new one will be created upon first replacement
-         isCompoundEdit = true; // undo manager's action listener needs this
-         while (nextPosn >= 0) {
-            nextPosn = nextIndex( sourceCode.getText(), find, findPosn, caseSensitive );
-            if ( nextPosn >= 0 ) {
-               // nextIndex() will wrap around, which causes infinite loop if
-            	// find string is a substring of replacement string.  This 
-            	// statement will prevent that.
-               if (nextPosn < findPosn) { 
-                  break;
-               }
-               sourceCode.grabFocus();
-               sourceCode.setSelectionStart( nextPosn ); // posn cursor at word start
-               sourceCode.setSelectionEnd( nextPosn + find.length() ); //select found text
-               if (compoundEdit == null) {
-                  compoundEdit = new CompoundEdit();
-               }
-               sourceCode.replaceSelection(replace);
-               findPosn = nextPosn + replace.length(); // set for next search
-               replaceCount++;
+         StringBuilder replacedSpan = null;
+         while (searchPos <= textLen - findLen) {
+            int matchPos = directIndex
+               ? searchSource.indexOf(searchTarget, searchPos)
+               : indexOfIgnoreCase(text, find, searchPos);
+            if (matchPos < 0) {
+               break;
+            }
+            if (replacedSpan == null) {
+               firstMatchStart = matchPos;
+               replacedSpan = new StringBuilder(textLen - matchPos);
+            }
+            else {
+               replacedSpan.append(text, searchPos, matchPos);
+            }
+            replacedSpan.append(replace);
+            searchPos = matchPos + findLen;
+            lastMatchEnd = searchPos;
+            replaceCount++;
+         }
+         if (replaceCount == 0) {
+            return 0;
+         }
+         sourceCode.grabFocus();
+         sourceCode.setSelectionStart(firstMatchStart);
+         sourceCode.setSelectionEnd(lastMatchEnd);
+         compoundEdit = new CompoundEdit();
+         isCompoundEdit = true;
+         try {
+            sourceCode.replaceSelection(replacedSpan.toString());
+         }
+         finally {
+            isCompoundEdit = false;
+            compoundEdit.end();
+         }
+         undoManager.addEdit(compoundEdit);
+         editPane.updateUndoState();
+         editPane.updateRedoState();
+         return replaceCount;
+      }
+
+       private static int indexOfIgnoreCase(String text, String find, int fromIndex) {
+         int max = text.length() - find.length();
+         int findLen = find.length();
+         for (int i = fromIndex; i <= max; i++) {
+            if (text.regionMatches(true, i, find, 0, findLen)) {
+               return i;
             }
          }
-         isCompoundEdit = false;
-         // Will be true if any replacements were performed
-         if (compoundEdit != null) {
-            compoundEdit.end();
-            undoManager.addEdit( compoundEdit );
-            editPane.updateUndoState();
-            editPane.updateRedoState();
-         }
-         return replaceCount;
+         return -1;
       }
    // 
    /////////////////////////////  End Find/Replace methods //////////////////////////

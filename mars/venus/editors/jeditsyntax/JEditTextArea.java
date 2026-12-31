@@ -1425,6 +1425,8 @@ public class JEditTextArea extends JComponent
    }
 
    JPopupMenu popupMenu;
+   private List<PopupHelpItem> lastPopupHelpItems;
+   private int lastPopupLine = -1;
 
 
 
@@ -2355,57 +2357,86 @@ public class JEditTextArea extends JComponent
       int offset = Math.max(1,Math.min(getLineLength(line),
          getCaretPosition() - lineStart)); 
       List<PopupHelpItem> helpItems = getSyntaxSensitiveHelpAtLineOffset(line,offset,false);
-      if (helpItems == null && popupMenu != null) {
-         popupMenu.setVisible(false);
-         popupMenu = null;
-      }
-      if (helpItems != null) {
-         popupMenu = new JPopupMenu(); 
-         int length = PopupHelpItem.maxExampleLength(helpItems) + 2; 
-         for (PopupHelpItem item: helpItems) {
-            JMenuItem menuItem = new JMenuItem("<html><tt>"+item.getExamplePaddedToLength(length).replaceAll(" ","&nbsp;")+"</tt>"+item.getDescription()+"</html>");
-            if (item.getExact()) {
-               // The instruction name is completed so the role of the popup changes
-            	// to that of floating help to assist in operand specification. 
-               menuItem.setSelected(false);
-               // Want menu item to be disabled but that causes rendered text to be hard to see.
-               // Spent a couple hours on workaround with no success.  The UI uses 
-               // UIManager.get("MenuItem.disabledForeground") property to determine rendering
-               // color but this is done each time the text is rendered (paintText). There is
-               // no setter for the menu item itself.  The UIManager property is used for all
-               // menus not just the editor's popup help menu, so you can't just set the disabled
-               // foreground color to, say, black and leave it.  Tried several techniques without
-               // success.  The only solution I found was a hack:  writing a BasicMenuItem UI
-               // subclass that consists of hacked override of its paintText() method.  But even
-               // this required use of "SwingUtilities2" class which has been deprecated for years
-               // So in the end I decided just to leave the menu item enabled.  It will highlight
-               // but does nothing if selected.  DPS 11-July-2014
-
-               // menuItem.setEnabled(false);               
-               } 
-            else {
-               // Typing of instruction/directive name is still in progress; the action listener 
-            	// will complete it when its menu item is selected.
-               menuItem.addActionListener(new PopupHelpActionListener(item.getTokenText(), item.getExample()));
-            }
-            popupMenu.add(menuItem);
+      if (helpItems == null) {
+         if (popupMenu != null) {
+            popupMenu.setVisible(false);
+            popupMenu = null;
          }
-         popupMenu.pack();
-         int y = lineToY(line);
-         int x = offsetToX(line, offset);
-         int height = painter.getFontMetrics(painter.getFont()).getHeight();
-         int width = painter.getFontMetrics(painter.getFont()).charWidth('w');
-         int menuXLoc = x+width+width+width;
-         int menuYLoc = y+height+height; // display below;
-      	// Modified to always display popup BELOW the current line.
-      	// This was done in response to negative student feedback about
-      	// the popup blocking information they needed to (e.g. operands from
-      	// previous instructions).  Note that if menu is long enough and
-      	// current cursor position is low enough, the menu will bottom out at the
-      	// bottom of the screen and extend above the current line. DPS 23-Dec-2010
-         popupMenu.show(this, menuXLoc, menuYLoc); 
-         this.requestFocusInWindow(); // get cursor back from the menu
+         lastPopupHelpItems = null;
+         lastPopupLine = -1;
+         return;
       }
+      if (popupMenu != null && popupMenu.isVisible() && line == lastPopupLine
+          && samePopupHelpItems(lastPopupHelpItems, helpItems)) {
+         return;
+      }
+      if (popupMenu != null) {
+         popupMenu.setVisible(false);
+      }
+      popupMenu = new JPopupMenu(); 
+      lastPopupHelpItems = helpItems;
+      lastPopupLine = line;
+      int length = PopupHelpItem.maxExampleLength(helpItems) + 2; 
+      for (PopupHelpItem item: helpItems) {
+         JMenuItem menuItem = new JMenuItem("<html><tt>"+item.getExamplePaddedToLength(length).replaceAll(" ","&nbsp;")+"</tt>"+item.getDescription()+"</html>");
+         if (item.getExact()) {
+            // The instruction name is completed so the role of the popup changes
+         	// to that of floating help to assist in operand specification. 
+            menuItem.setSelected(false);
+            // Want menu item to be disabled but that causes rendered text to be hard to see.
+            // Spent a couple hours on workaround with no success.  The UI uses 
+            // UIManager.get("MenuItem.disabledForeground") property to determine rendering
+            // color but this is done each time the text is rendered (paintText). There is
+            // no setter for the menu item itself.  The UIManager property is used for all
+            // menus not just the editor's popup help menu, so you can't just set the disabled
+            // foreground color to, say, black and leave it.  Tried several techniques without
+            // success.  The only solution I found was a hack:  writing a BasicMenuItem UI
+            // subclass that consists of hacked override of its paintText() method.  But even
+            // this required use of "SwingUtilities2" class which has been deprecated for years
+            // So in the end I decided just to leave the menu item enabled.  It will highlight
+            // but does nothing if selected.  DPS 11-July-2014
+
+            // menuItem.setEnabled(false);               
+         } 
+         else {
+            // Typing of instruction/directive name is still in progress; the action listener 
+         	// will complete it when its menu item is selected.
+            menuItem.addActionListener(new PopupHelpActionListener(item.getTokenText(), item.getExample()));
+         }
+         popupMenu.add(menuItem);
+      }
+      popupMenu.pack();
+      int y = lineToY(line);
+      int x = offsetToX(line, offset);
+      int height = painter.getFontMetrics(painter.getFont()).getHeight();
+      int width = painter.getFontMetrics(painter.getFont()).charWidth('w');
+      int menuXLoc = x+width+width+width;
+      int menuYLoc = y+height+height; // display below;
+   	// Modified to always display popup BELOW the current line.
+   	// This was done in response to negative student feedback about
+   	// the popup blocking information they needed to (e.g. operands from
+   	// previous instructions).  Note that if menu is long enough and
+   	// current cursor position is low enough, the menu will bottom out at the
+   	// bottom of the screen and extend above the current line. DPS 23-Dec-2010
+      popupMenu.show(this, menuXLoc, menuYLoc); 
+      this.requestFocusInWindow(); // get cursor back from the menu
+   }
+
+   private static boolean samePopupHelpItems(List<PopupHelpItem> a, List<PopupHelpItem> b) {
+      if (a == null || b == null || a.size() != b.size()) {
+         return false;
+      }
+      for (int i = 0; i < a.size(); i++) {
+         PopupHelpItem itemA = a.get(i);
+         PopupHelpItem itemB = b.get(i);
+         if (itemA.getExact() != itemB.getExact()
+             || !java.util.Objects.equals(itemA.getTokenText(), itemB.getTokenText())
+             || !java.util.Objects.equals(itemA.getExample(), itemB.getExample())
+             || !java.util.Objects.equals(itemA.getDescription(), itemB.getDescription())) {
+            return false;
+         }
+      }
+      return true;
    }
 
 
@@ -2465,8 +2496,11 @@ public class JEditTextArea extends JComponent
       if ( evt.getKeyCode()==KeyEvent.VK_BACK_SPACE || evt.getKeyCode()==KeyEvent.VK_DELETE)
          applySyntaxSensitiveHelp();
       if ( (evt.getKeyCode()== KeyEvent.VK_ENTER || evt.getKeyCode() == KeyEvent.VK_ESCAPE) 
-                && popupMenu != null && popupMenu.isVisible() ) 
+                && popupMenu != null && popupMenu.isVisible() ) {
          popupMenu.setVisible(false);
+         lastPopupHelpItems = null;
+         lastPopupLine = -1;
+      }
    }
    
 	

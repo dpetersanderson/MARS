@@ -455,25 +455,22 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	  * @return corresponding stream position.  Returns -1 if there is no corresponding position.
    	  */
       public int convertLineColumnToStreamPosition(int line, int column) {
-         String textStream = sourceCode.getText();
-         int textLength = textStream.length();
-         int textLine = 1;
-         int textColumn = 1;
-         for (int i=0; i<textLength; i++) {
-            if (textLine==line && textColumn==column) {
-               return i;
-            }
-            if (textStream.charAt(i) == newline) {
-               textLine++;
-               textColumn=1;
-            } 
-            else {
-               textColumn++;
-            }
+         if (line < 1 || column < 1) {
+            return -1;
+         }
+         javax.swing.text.Document doc = sourceCode.getDocument();
+         javax.swing.text.Element root = doc.getDefaultRootElement();
+         if (line > root.getElementCount()) {
+            return -1;
+         }
+         javax.swing.text.Element lineElement = root.getElement(line - 1);
+         int pos = lineElement.getStartOffset() + column - 1;
+         if (pos < lineElement.getEndOffset() && pos < doc.getLength()) {
+            return pos;
          }
          return -1;
       }		
-   
+
    /**
     * Select the specified editor text line.  Lines are numbered starting with 1, consistent
     * with line numbers displayed by the editor.
@@ -486,7 +483,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             int lineEndPosition = convertLineColumnToStreamPosition(line+1,1)-1;
             if (lineEndPosition < 0) { // DPS 19 Sept 2012.  Happens if "line" is last line of file.
 				
-               lineEndPosition = sourceCode.getText().length()-1;
+               lineEndPosition = sourceCode.getDocument().getLength()-1;
             }
             if (lineStartPosition >= 0) {
                sourceCode.select(lineStartPosition, lineEndPosition);

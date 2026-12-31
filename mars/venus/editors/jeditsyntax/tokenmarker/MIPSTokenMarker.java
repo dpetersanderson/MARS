@@ -468,7 +468,7 @@
       {
          if(cKeywords == null)
          {
-            cKeywords = new KeywordMap(false);
+            cKeywords = new KeywordMap(false, 521);
          	// add Instruction mnemonics
             for (Instruction i: mars.Globals.instructionSet.getInstructionList()) {
                cKeywords.add( i.getName(), Token.KEYWORD1 );

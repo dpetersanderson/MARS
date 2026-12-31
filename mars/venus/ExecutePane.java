@@ -49,6 +49,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private NumberDisplayBaseChooser addressDisplayBase;
       private boolean labelWindowVisible;
       private boolean layoutPending;
+      private boolean cleared;
    
    /**
    * initialize the Execute pane with major components
@@ -166,17 +167,25 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 */
    	
        public void clearPane() {
+         if (cleared) {
+            return;
+         }
          this.getTextSegmentWindow().clearWindow();
          this.getDataSegmentWindow().clearWindow();
          this.getRegistersWindow().clearWindow();
          this.getCoprocessor1Window().clearWindow();
          this.getCoprocessor0Window().clearWindow();
          this.getLabelsWindow().clearWindow();
+         cleared = true;
       		// seems to be required, to display cleared Execute tab contents...
          if (mainUI.getMainPane().getSelectedComponent()== this) {
             mainUI.getMainPane().setSelectedComponent(mainUI.getMainPane().getEditTabbedPane());
             mainUI.getMainPane().setSelectedComponent(this);
          }
+      }
+
+       void markDirty() {
+         cleared = false;
       }
    	
    	/**
