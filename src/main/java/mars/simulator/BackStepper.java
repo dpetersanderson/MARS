@@ -111,17 +111,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          return backSteps.empty();
       }
    	
-   	/**
-   	 * Determine whether the next back-step action occurred as the result of
-   	 * an instruction that executed in the "delay slot" of a delayed branch.
-   	 * @return true if next backstep is instruction that executed in delay slot,
-   	 * false otherwise.
-   	 */
-   	// Added 25 June 2007
-       public boolean inDelaySlot() {
-         return !empty() && backSteps.peek().inDelaySlot;
-      }
-   	
       /**
    	 *  Carry out a "back step", which will undo the latest execution step.
    	 *  Does nothing if backstepping not enabled or if there are no steps to undo.
