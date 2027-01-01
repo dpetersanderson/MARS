@@ -1,9 +1,7 @@
    package mars.simulator;
    import mars.*;
-   import mars.venus.*;
    import mars.mips.hardware.*;
    import mars.mips.instructions.*;
-   import java.util.*;
 
 /*
 Copyright (c) 2003-2006,  Pete Sanderson and Kenneth Vollmar
@@ -66,8 +64,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       private Thread simulatorThread;
       private int instructionNumber;
       private int instructionPC;
-      private boolean instructionInDelaySlot;
-      private int instructionBranchTarget;
+      private DelayedBranch.State instructionDelayedBranchState;
       private boolean instructionRecorded;
    	
    	// One can argue using java.util.Stack, given its clumsy implementation.
@@ -136,7 +133,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             */
                if (step.pc != NOT_PC_VALUE) {
                   RegisterFile.setProgramCounter(step.pc);
-                  DelayedBranch.restore(step.inDelaySlot, step.branchTarget);
+                  DelayedBranch.restore(step.delayedBranchState);
                }
                try {
                   switch (step.action) {
@@ -194,8 +191,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          simulatorThread = Thread.currentThread();
          instructionNumber++;
          instructionPC = pc;
-         instructionInDelaySlot = DelayedBranch.isTriggered();
-         instructionBranchTarget = DelayedBranch.getBranchTargetAddress();
+         instructionDelayedBranchState = DelayedBranch.record();
          instructionRecorded = false;
       }
    
@@ -350,8 +346,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
          private int instruction; // number of the instruction whose action is being "undone" here
          private int param1;  // first parameter required by that action
          private int param2;  // optional second parameter required by that action
-         private boolean inDelaySlot; // true if instruction executed in "delay slot" (delayed branching enabled)
-         private int branchTarget; // address the delayed branch goes to, if inDelaySlot
+         private DelayedBranch.State delayedBranchState; // the recorded DelayedBranch state
       }
    	
    	// *****************************************************************************
@@ -398,8 +393,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             step.instruction = instructionNumber;
             step.param1 = parm1;
             step.param2 = parm2;
-            step.inDelaySlot = instructionInDelaySlot;
-            step.branchTarget = instructionBranchTarget;
+            step.delayedBranchState = instructionDelayedBranchState;
          }
       	
          // For changes not made by an instruction, such as the user editing a memory or register value
@@ -407,15 +401,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
           private synchronized void pushExternal(int act, int parm1, int parm2) {
             BackStep latest = empty() ? null : peek();
             int instruction = (latest == null) ? instructionNumber : latest.instruction;
-            boolean inDelaySlot = latest != null && latest.inDelaySlot;
+            DelayedBranch.State delayedBranchState = latest == null ? null : latest.delayedBranchState;
             BackStep step = advance();
             step.action = act;
             step.pc = NOT_PC_VALUE;
             step.instruction = instruction;
             step.param1 = parm1;
             step.param2 = parm2;
-            step.inDelaySlot = inDelaySlot;
-            step.branchTarget = 0;
+            step.delayedBranchState = delayedBranchState;
          }
       	
          // The top moves up one.  If the stack is full, this replaces the oldest entry (goodbye!)

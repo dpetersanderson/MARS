@@ -3274,16 +3274,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 // the bottom (currently line 194, heavily commented).
    	 
        private void processBranch(int displacement) {
-         if (Globals.getSettings().getDelayedBranchingEnabled()) {
-            // Register the branch target address (absolute byte address).
-            DelayedBranch.register(RegisterFile.getProgramCounter() + (displacement << 2));
-         } 
-         else {
-            // Decrement needed because PC has already been incremented
-            RegisterFile.setProgramCounter(
-                RegisterFile.getProgramCounter()
-                  + (displacement << 2)); // - Instruction.INSTRUCTION_LENGTH);	
-         }	 
+           processJump(RegisterFile.getProgramCounter() + (displacement << 2));
       }
    
    	/*
@@ -3295,7 +3286,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 
        private void processBranchNotTaken() {
          if (Globals.getSettings().getDelayedBranchingEnabled()) {
-            DelayedBranch.register(RegisterFile.getProgramCounter() + Instruction.INSTRUCTION_LENGTH);
+            DelayedBranch.registerDelay();
          } 
       }
    
@@ -3311,7 +3302,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    	 
        private void processJump(int targetAddress) {
          if (Globals.getSettings().getDelayedBranchingEnabled()) {
-            DelayedBranch.register(targetAddress);
+            DelayedBranch.registerDelay();
+            DelayedBranch.registerTarget(targetAddress);
          } 
          else {
             RegisterFile.setProgramCounter(targetAddress);

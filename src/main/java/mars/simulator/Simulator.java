@@ -8,7 +8,6 @@
    import java.util.concurrent.atomic.AtomicInteger;
    import javax.swing.*;
    import java.awt.Component;
-   import java.awt.event.*;
 	
 	/*
 Copyright (c) 2003-2010,  Pete Sanderson and Kenneth Vollmar
@@ -449,7 +448,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
             	
             	///////// DPS 15 June 2007.  Handle delayed branching if it occurs./////
                if (DelayedBranch.isTriggered()) {
-                  RegisterFile.setProgramCounter(DelayedBranch.getBranchTargetAddress());
+                  if (DelayedBranch.hasBranchTarget())
+                     RegisterFile.setProgramCounter(DelayedBranch.getBranchTargetAddress());
                   DelayedBranch.clear();
                } 
                else if (DelayedBranch.isRegistered()) {
