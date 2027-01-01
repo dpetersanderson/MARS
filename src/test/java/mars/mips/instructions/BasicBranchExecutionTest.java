@@ -3,29 +3,41 @@ package mars.mips.instructions;
 import mars.Globals;
 import mars.util.Bits;
 import mars.util.Cpu;
+import mars.util.Operands;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ParameterContext;
+import org.junit.jupiter.params.aggregator.AggregateWith;
+import org.junit.jupiter.params.aggregator.ArgumentsAccessor;
+import org.junit.jupiter.params.aggregator.ArgumentsAggregator;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.util.OptionalInt;
 
 import static mars.Settings.DELAYED_BRANCHING_ENABLED;
 import static mars.util.Cpu.Fcr.FCCR;
-import static mars.util.Cpu.Gpr.$ra;
-import static mars.util.Cpu.Gpr.$t1;
-import static mars.util.Cpu.Gpr.$t2;
+import static mars.util.Cpu.Gpr.*;
 import static mars.util.Cpu.Special.PC;
 import static mars.util.InstructionSimulator.simulate;
-import static mars.util.StateAssertions.assertBranchTarget;
-import static mars.util.StateAssertions.assertNoBranch;
+import static mars.util.StateAssertions.assertNoRegisteredDelaySlot;
+import static mars.util.StateAssertions.assertNoRegisteredTarget;
 import static mars.util.StateAssertions.assertRegister;
+import static mars.util.StateAssertions.assertRegisteredDelaySlot;
+import static mars.util.StateAssertions.assertRegisteredTarget;
 
 /**
  * Branches and jumps.
  * The simulator has already moved the pc to the next instruction when it calls the simulation code:
- * a pc of 0x00400004 belongs to an instruction at 0x00400000 and is the address of its delay slot.
+ * a pc of 0x10400004 belongs to an instruction at 0x10400000 and is the address of its delay slot. The tests of branches
+ * and jumps run at this pc: its upper 4 bits are not 0, which shows where j and jal take theirs from. It is not in the
+ * text segment of MARS; the simulation code does not fetch the instruction.
  * A branch that is taken registers its target, the simulator goes there after the delay slot.
- * For a branch that is not taken this is the instruction after the delay slot.
+ * A branch that is not taken has a delay slot too, but registers no target.
  * The last operand of a branch is the offset in instructions, the one of j and jal the instr_index.
  * Only the tests with the name ...WithoutDelayedBranching show a setting of MARS, which is described in its help:
  * no delay slot, the instruction changes the pc itself.
@@ -37,568 +49,291 @@ class BasicBranchExecutionTest {
     @BeforeEach
     void reset() {
         cpu.reset();
-        cpu.fillRegisters(0xDEAD_BEEF);
         // a MIPS processor always has a delay slot, in MARS it is a setting
         Globals.getSettings().setBooleanSettingNonPersistent(DELAYED_BRANCHING_ENABLED, true);
     }
 
-    // equal
+    // jalr with a named register links in that one instead of $ra
     @Test
-    void beqTaken() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 5);
-        cpu.setRegister($t2, 5);
-        simulate("beq", $t1.number, $t2.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // value1 | value2
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0x00000005 | 0x00000004", // greater, only the lowest bit differs
-            "0x00000004 | 0x00000005", // smaller, only the lowest bit differs
-            "0x00000005 | 0x80000005"  // only the highest bit differs
-    })
-    void beqNotTaken(@Bits int value1, @Bits int value2) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value1);
-        cpu.setRegister($t2, value2);
-        simulate("beq", $t1.number, $t2.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // pc | offset in instructions, counted from the next instruction
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0x0040000c | 2", // forward
-            "0x00400000 | -1" // backward
-    })
-    void beqWithoutDelayedBranching(int pc, int offset) throws Exception {
-        Globals.getSettings().setBooleanSettingNonPersistent(DELAYED_BRANCHING_ENABLED, false);
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 5);
-        cpu.setRegister($t2, 5);
-        simulate("beq", $t1.number, $t2.number, offset);
-        assertRegister(pc, cpu, PC);
-        assertNoBranch(cpu);
-    }
-
-    // value1 | value2
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0x00000005 | 0x00000004", // greater, only the lowest bit differs
-            "0x00000004 | 0x00000005", // smaller, only the lowest bit differs
-            "0x00000005 | 0x80000005"  // only the highest bit differs
-    })
-    void bneTaken(@Bits int value1, @Bits int value2) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value1);
-        cpu.setRegister($t2, value2);
-        simulate("bne", $t1.number, $t2.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // equal
-    @Test
-    void bneNotTaken() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 5);
-        cpu.setRegister($t2, 5);
-        simulate("bne", $t1.number, $t2.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // the program continues with the next instruction, it is not in a delay slot
-    @Test
-    void bneNotTakenWithoutDelayedBranching() throws Exception {
-        Globals.getSettings().setBooleanSettingNonPersistent(DELAYED_BRANCHING_ENABLED, false);
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 5);
-        cpu.setRegister($t2, 5);
-        simulate("bne", $t1.number, $t2.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertNoBranch(cpu);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            0, // equal
-            1  // smallest value above 0
-    })
-    void bgezTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bgez", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            -1,         // largest value below 0
-            -2147483648 // only the sign bit
-    })
-    void bgezNotTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bgez", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // taken
-    @Test
-    void bgezDoesNotLink() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 0);
-        cpu.setRegister($ra, 0xDEAD_BEEF);
-        simulate("bgez", $t1.number, 2);
-        assertRegister(0xDEAD_BEEF, cpu, $ra);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            0, // equal
-            1  // smallest value above 0
-    })
-    void bgezalTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bgezal", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            -1,         // largest value below 0
-            -2147483648 // only the sign bit
-    })
-    void bgezalNotTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bgezal", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // the return address is behind the delay slot
-    @ParameterizedTest
-    @ValueSource(ints = {
-            0, // taken
-            -1 // not taken, links nevertheless
-    })
-    void bgezalLinks(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bgezal", $t1.number, 2);
-        assertRegister(0x00400008, cpu, $ra);
-    }
-
-    // the return address is the next instruction
-    @Test
-    void bgezalLinksWithoutDelayedBranching() throws Exception {
-        Globals.getSettings().setBooleanSettingNonPersistent(DELAYED_BRANCHING_ENABLED, false);
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 0);
-        simulate("bgezal", $t1.number, 2);
-        assertRegister(0x00400004, cpu, $ra);
-    }
-
-    // smallest value above 0
-    @Test
-    void bgtzTaken() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 1);
-        simulate("bgtz", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            -1,         // largest value below 0
-            0,          // equal
-            -2147483648 // only the sign bit
-    })
-    void bgtzNotTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bgtz", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            -1,         // largest value below 0
-            0,          // equal
-            -2147483648 // only the sign bit
-    })
-    void blezTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("blez", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // smallest value above 0
-    @Test
-    void blezNotTaken() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 1);
-        simulate("blez", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            -1,         // largest value below 0
-            -2147483648 // only the sign bit
-    })
-    void bltzTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bltz", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            0, // equal
-            1  // smallest value above 0
-    })
-    void bltzNotTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bltz", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // taken
-    @Test
-    void bltzDoesNotLink() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, -1);
-        cpu.setRegister($ra, 0xDEAD_BEEF);
-        simulate("bltz", $t1.number, 2);
-        assertRegister(0xDEAD_BEEF, cpu, $ra);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            -1,         // largest value below 0
-            -2147483648 // only the sign bit
-    })
-    void bltzalTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bltzal", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {
-            0, // equal
-            1  // smallest value above 0
-    })
-    void bltzalNotTaken(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bltzal", $t1.number, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // the return address is behind the delay slot
-    @ParameterizedTest
-    @ValueSource(ints = {
-            -1, // taken
-            0   // not taken, links nevertheless
-    })
-    void bltzalLinks(int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate("bltzal", $t1.number, 2);
-        assertRegister(0x00400008, cpu, $ra);
-    }
-
-    // without a condition code FCC0 is used, the lowest bit
-    // only FCC0 is 0
-    @Test
-    void bc1fTaken() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, 0b11111110);
-        simulate("bc1f", 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // without a condition code FCC0 is used, the lowest bit
-    // only FCC0 is 1
-    @Test
-    void bc1fNotTaken() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, 0b00000001);
-        simulate("bc1f", 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // cc | FCCR
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0 | 0b11111110", // smallest cc: only FCC0 is 0
-            "7 | 0b01111111"  // largest cc: only FCC7 is 0
-    })
-    void bc1fNamedConditionCodeTaken(int cc, @Bits int fccr) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, fccr);
-        simulate("bc1f", cc, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // cc | FCCR
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0 | 0b00000001", // smallest cc: only FCC0 is 1
-            "7 | 0b10000000"  // largest cc: only FCC7 is 1
-    })
-    void bc1fNamedConditionCodeNotTaken(int cc, @Bits int fccr) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, fccr);
-        simulate("bc1f", cc, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // without a condition code FCC0 is used, the lowest bit
-    // only FCC0 is 1
-    @Test
-    void bc1tTaken() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, 0b00000001);
-        simulate("bc1t", 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // without a condition code FCC0 is used, the lowest bit
-    // only FCC0 is 0
-    @Test
-    void bc1tNotTaken() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, 0b11111110);
-        simulate("bc1t", 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // cc | FCCR
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0 | 0b00000001", // smallest cc: only FCC0 is 1
-            "7 | 0b10000000"  // largest cc: only FCC7 is 1
-    })
-    void bc1tNamedConditionCodeTaken(int cc, @Bits int fccr) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, fccr);
-        simulate("bc1t", cc, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // cc | FCCR
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0 | 0b11111110", // smallest cc: only FCC0 is 0
-            "7 | 0b01111111"  // largest cc: only FCC7 is 0
-    })
-    void bc1tNamedConditionCodeNotTaken(int cc, @Bits int fccr) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, fccr);
-        simulate("bc1t", cc, 2);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x00400008, cpu);
-    }
-
-    // target | pc | instr_index
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0x0040000c | 0x00400004 | 0x00100003", // an ordinary case
-            "0x00000000 | 0x00400004 | 0x00000000", // smallest instr_index
-            "0x0ffffffc | 0x00400004 | 0x03ffffff", // largest instr_index
-            "0xf040000c | 0xf0400004 | 0x00100003"  // the upper 4 bits come from the pc
-    })
-    void j(@Bits int target, @Bits int pc, int instrIndex) throws Exception {
-        cpu.setRegister(PC, pc);
-        simulate("j", instrIndex);
-        assertRegister(pc, cpu, PC);
-        assertBranchTarget(target, cpu);
-    }
-
-    @Test
-    void jWithoutDelayedBranching() throws Exception {
-        Globals.getSettings().setBooleanSettingNonPersistent(DELAYED_BRANCHING_ENABLED, false);
-        cpu.setRegister(PC, 0x00400004);
-        simulate("j", 0x00100003);
-        assertRegister(0x0040000c, cpu, PC);
-        assertNoBranch(cpu);
-    }
-
-    @Test
-    void jDoesNotLink() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($ra, 0xDEAD_BEEF);
-        simulate("j", 0x00100003);
-        assertRegister(0xDEAD_BEEF, cpu, $ra);
-    }
-
-    // target | pc | instr_index
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0x0040000c | 0x00400004 | 0x00100003", // an ordinary case
-            "0x00000000 | 0x00400004 | 0x00000000", // smallest instr_index
-            "0x0ffffffc | 0x00400004 | 0x03ffffff", // largest instr_index
-            "0xf040000c | 0xf0400004 | 0x00100003"  // the upper 4 bits come from the pc
-    })
-    void jal(@Bits int target, @Bits int pc, int instrIndex) throws Exception {
-        cpu.setRegister(PC, pc);
-        simulate("jal", instrIndex);
-        assertRegister(pc, cpu, PC);
-        assertBranchTarget(target, cpu);
-    }
-
-    // the return address is behind the delay slot
-    @Test
-    void jalLinks() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        simulate("jal", 0x00100003);
-        assertRegister(0x00400008, cpu, $ra);
-    }
-
-    @Test
-    void jr() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 0x0040000c);
-        simulate("jr", $t1.number);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    @Test
-    void jrDoesNotLink() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 0x0040000c);
-        cpu.setRegister($ra, 0xDEAD_BEEF);
-        simulate("jr", $t1.number);
-        assertRegister(0xDEAD_BEEF, cpu, $ra);
-    }
-
-    @Test
-    void jalr() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t2, 0x0040000c);
+    void jalrDoesNotLinkInRa() throws Exception {
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t2, 0x1040000c);
         simulate("jalr", $t1.number, $t2.number);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // the return address is behind the delay slot
-    @Test
-    void jalrLinksInTheNamedRegister() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 0xDEAD_BEEF);
-        cpu.setRegister($t2, 0x0040000c);
-        cpu.setRegister($ra, 0xDEAD_BEEF);
-        simulate("jalr", $t1.number, $t2.number);
-        assertRegister(0x00400008, cpu, $t1);
         assertRegister(0xDEAD_BEEF, cpu, $ra);
     }
 
-    @Test
-    void jalrWithImpliedRa() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 0x0040000c);
-        simulate("jalr", $t1.number);
-        assertRegister(0x00400004, cpu, PC);
-        assertBranchTarget(0x0040000c, cpu);
-    }
-
-    // the return address is behind the delay slot
-    @Test
-    void jalrWithImpliedRaLinks() throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, 0x0040000c);
-        simulate("jalr", $t1.number);
-        assertRegister(0x00400008, cpu, $ra);
-    }
-
-    // the branch itself is the target, the offset -1 is counted from the next instruction
-    // operator | value1 | value2
+    // Taken branches and jumps, the columns of a Row. The offset of a branch counts from the next instruction.
+    // operator | operands | $t1 | $t2 | FCCR | target | link register | return address | return address without delayed branching
+    // an empty cell is the value after @BeforeEach, see Row
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "beq | 5 | 5",
-            "bne | 5 | 4"
+            // two registers
+            "beq    | $t1,$t2,2  | 0x00000005 | 0x00000005 |            | 0x1040000c |     |            |",            // equal
+            "bne    | $t1,$t2,2  | 0x00000005 | 0x00000004 |            | 0x1040000c |     |            |",            // greater, only the lowest bit differs
+            "bne    | $t1,$t2,2  | 0x00000004 | 0x00000005 |            | 0x1040000c |     |            |",            // smaller, only the lowest bit differs
+            "bne    | $t1,$t2,2  | 0x00000005 | 0x80000005 |            | 0x1040000c |     |            |",            // only the highest bit differs, in the second operand
+            "bne    | $t1,$t2,2  | 0x80000005 | 0x00000005 |            | 0x1040000c |     |            |",            // only the highest bit differs, in the first operand
+            "beq    | $t1,$t2,-1 | 0x00000005 | 0x00000005 |            | 0x10400000 |     |            |",            // backward: the branch itself is the target
+            "bne    | $t1,$t2,-1 | 0x00000005 | 0x00000004 |            | 0x10400000 |     |            |",            // backward
+            // one register
+            "bgez   | $t1,2      | 0x00000000 |            |            | 0x1040000c |     |            |",            // equal
+            "bgez   | $t1,2      | 0x00000001 |            |            | 0x1040000c |     |            |",            // smallest value above 0
+            "bgezal | $t1,2      | 0x00000000 |            |            | 0x1040000c | $ra | 0x10400008 | 0x10400004", // equal
+            "bgezal | $t1,2      | 0x00000001 |            |            | 0x1040000c | $ra | 0x10400008 | 0x10400004", // smallest value above 0
+            "bgtz   | $t1,2      | 0x00000001 |            |            | 0x1040000c |     |            |",            // smallest value above 0
+            "blez   | $t1,2      | 0xffffffff |            |            | 0x1040000c |     |            |",            // largest value below 0
+            "blez   | $t1,2      | 0x00000000 |            |            | 0x1040000c |     |            |",            // equal
+            "blez   | $t1,2      | 0x80000000 |            |            | 0x1040000c |     |            |",            // only the sign bit
+            "bltz   | $t1,2      | 0xffffffff |            |            | 0x1040000c |     |            |",            // largest value below 0
+            "bltz   | $t1,2      | 0x80000000 |            |            | 0x1040000c |     |            |",            // only the sign bit
+            "bltzal | $t1,2      | 0xffffffff |            |            | 0x1040000c | $ra | 0x10400008 | 0x10400004", // largest value below 0
+            "bltzal | $t1,2      | 0x80000000 |            |            | 0x1040000c | $ra | 0x10400008 | 0x10400004", // only the sign bit
+            "bgez   | $t1,-1     | 0x00000000 |            |            | 0x10400000 |     |            |",            // backward
+            "bgezal | $t1,-1     | 0x00000000 |            |            | 0x10400000 | $ra | 0x10400008 | 0x10400004", // backward
+            "bgtz   | $t1,-1     | 0x00000001 |            |            | 0x10400000 |     |            |",            // backward
+            "blez   | $t1,-1     | 0x00000000 |            |            | 0x10400000 |     |            |",            // backward
+            "bltz   | $t1,-1     | 0xffffffff |            |            | 0x10400000 |     |            |",            // backward
+            "bltzal | $t1,-1     | 0xffffffff |            |            | 0x10400000 | $ra | 0x10400008 | 0x10400004", // backward
+            // the condition code FCC0, the lowest bit
+            "bc1f   | 2          |            |            | 0b11111110 | 0x1040000c |     |            |",            // only FCC0 is 0
+            "bc1t   | 2          |            |            | 0b00000001 | 0x1040000c |     |            |",            // only FCC0 is 1
+            "bc1f   | -1         |            |            | 0b00000000 | 0x10400000 |     |            |",            // backward
+            "bc1t   | -1         |            |            | 0b00000001 | 0x10400000 |     |            |",            // backward
+            // a named condition code
+            "bc1f   | 0,2        |            |            | 0b11111110 | 0x1040000c |     |            |",            // smallest cc: only FCC0 is 0
+            "bc1f   | 7,2        |            |            | 0b01111111 | 0x1040000c |     |            |",            // largest cc: only FCC7 is 0
+            "bc1t   | 0,2        |            |            | 0b00000001 | 0x1040000c |     |            |",            // smallest cc: only FCC0 is 1
+            "bc1t   | 7,2        |            |            | 0b10000000 | 0x1040000c |     |            |",            // largest cc: only FCC7 is 1
+            "bc1f   | 1,-1       |            |            | 0b00000000 | 0x10400000 |     |            |",            // backward
+            "bc1t   | 1,-1       |            |            | 0b00000010 | 0x10400000 |     |            |",            // backward
+            // jumps: the last operand of j and jal is the instr_index; the upper 4 bits of the pc are not 0, so every target
+            // of j and jal shows that its upper 4 bits come from the pc
+            "j      | 0x00100003 |            |            |            | 0x1040000c |     |            |",            // an ordinary case
+            "j      | 0x00000000 |            |            |            | 0x10000000 |     |            |",            // smallest instr_index
+            "j      | 0x03ffffff |            |            |            | 0x1ffffffc |     |            |",            // largest instr_index
+            "jal    | 0x00100003 |            |            |            | 0x1040000c | $ra | 0x10400008 | 0x10400004", // an ordinary case
+            "jal    | 0x00000000 |            |            |            | 0x10000000 | $ra | 0x10400008 | 0x10400004", // smallest instr_index
+            "jal    | 0x03ffffff |            |            |            | 0x1ffffffc | $ra | 0x10400008 | 0x10400004", // largest instr_index
+            "jr     | $t1        | 0x1040000c |            |            | 0x1040000c |     |            |",
+            "jalr   | $t1,$t2    |            | 0x1040000c |            | 0x1040000c | $t1 | 0x10400008 | 0x10400004", // links in the named register
+            "jalr   | $t1        | 0x1040000c |            |            | 0x1040000c | $ra | 0x10400008 | 0x10400004"  // links in $ra
     })
-    void branchOnTwoRegistersBackward(String operator, int value1, int value2) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value1);
-        cpu.setRegister($t2, value2);
-        simulate(operator, $t1.number, $t2.number, -1);
-        assertBranchTarget(0x00400000, cpu);
+    @interface TakenBranchesAndJumps {
     }
 
-    // operator | value that takes the branch
+    // Branches that are not taken, the columns of a Row: they have no target.
+    // operator | operands | $t1 | $t2 | FCCR | target | link register | return address | return address without delayed branching
+    // an empty cell is the value after @BeforeEach, see Row
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "bgez   | 0",
-            "bgezal | 0",
-            "bgtz   | 1",
-            "blez   | 0",
-            "bltz   | -1",
-            "bltzal | -1"
+            // two registers
+            "beq    | $t1,$t2,2 | 0x00000005 | 0x00000004 |            |  |     |            |",            // greater, only the lowest bit differs
+            "beq    | $t1,$t2,2 | 0x00000004 | 0x00000005 |            |  |     |            |",            // smaller, only the lowest bit differs
+            "beq    | $t1,$t2,2 | 0x00000005 | 0x80000005 |            |  |     |            |",            // only the highest bit differs, in the second operand
+            "beq    | $t1,$t2,2 | 0x80000005 | 0x00000005 |            |  |     |            |",            // only the highest bit differs, in the first operand
+            "bne    | $t1,$t2,2 | 0x00000005 | 0x00000005 |            |  |     |            |",            // equal
+            // one register
+            "bgez   | $t1,2     | 0xffffffff |            |            |  |     |            |",            // largest value below 0
+            "bgez   | $t1,2     | 0x80000000 |            |            |  |     |            |",            // only the sign bit
+            "bgezal | $t1,2     | 0xffffffff |            |            |  | $ra | 0x10400008 | 0x10400004", // largest value below 0
+            "bgezal | $t1,2     | 0x80000000 |            |            |  | $ra | 0x10400008 | 0x10400004", // only the sign bit
+            "bgtz   | $t1,2     | 0xffffffff |            |            |  |     |            |",            // largest value below 0
+            "bgtz   | $t1,2     | 0x00000000 |            |            |  |     |            |",            // equal
+            "bgtz   | $t1,2     | 0x80000000 |            |            |  |     |            |",            // only the sign bit
+            "blez   | $t1,2     | 0x00000001 |            |            |  |     |            |",            // smallest value above 0
+            "bltz   | $t1,2     | 0x00000000 |            |            |  |     |            |",            // equal
+            "bltz   | $t1,2     | 0x00000001 |            |            |  |     |            |",            // smallest value above 0
+            "bltzal | $t1,2     | 0x00000000 |            |            |  | $ra | 0x10400008 | 0x10400004", // equal
+            "bltzal | $t1,2     | 0x00000001 |            |            |  | $ra | 0x10400008 | 0x10400004", // smallest value above 0
+            // the condition code FCC0, the lowest bit
+            "bc1f   | 2         |            |            | 0b00000001 |  |     |            |",            // only FCC0 is 1
+            "bc1t   | 2         |            |            | 0b11111110 |  |     |            |",            // only FCC0 is 0
+            // a named condition code
+            "bc1f   | 0,2       |            |            | 0b00000001 |  |     |            |",            // smallest cc: only FCC0 is 1
+            "bc1f   | 7,2       |            |            | 0b10000000 |  |     |            |",            // largest cc: only FCC7 is 1
+            "bc1t   | 0,2       |            |            | 0b11111110 |  |     |            |",            // smallest cc: only FCC0 is 0
+            "bc1t   | 7,2       |            |            | 0b01111111 |  |     |            |"             // largest cc: only FCC7 is 0
     })
-    void branchOnOneRegisterBackward(String operator, int value) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister($t1, value);
-        simulate(operator, $t1.number, -1);
-        assertBranchTarget(0x00400000, cpu);
+    @interface BranchesNotTaken {
     }
 
-    // operator | FCCR
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "bc1f | 0b00000000",
-            "bc1t | 0b00000001"
-    })
-    void floatingPointBranchBackward(String operator, @Bits int fccr) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, fccr);
-        simulate(operator, -1);
-        assertBranchTarget(0x00400000, cpu);
+    // no delay slot before the instruction
+    @TakenBranchesAndJumps
+    void taken(@AggregateWith(Row.Aggregator.class) Row row) throws Exception {
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t1, row.t1);
+        cpu.setRegister($t2, row.t2);
+        cpu.setRegister(FCCR, row.fccr);
+        simulate(row.operator, row.operands);
+        assertRegister(0x10400004, cpu, PC);
+        assertRegisteredDelaySlot(cpu);
+        assertRegisteredTarget(row.target(), cpu);
+        assertRegister(row.returnAddress, cpu, row.linkRegister);
     }
 
-    // operator | FCCR
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "bc1f | 0b00000000",
-            "bc1t | 0b00000010"
-    })
-    void floatingPointBranchNamedConditionCodeBackward(String operator, @Bits int fccr) throws Exception {
-        cpu.setRegister(PC, 0x00400004);
-        cpu.setRegister(FCCR, fccr);
-        simulate(operator, 1, -1);
-        assertBranchTarget(0x00400000, cpu);
+    // no delay slot before the instruction
+    @BranchesNotTaken
+    void notTaken(@AggregateWith(Row.Aggregator.class) Row row) throws Exception {
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t1, row.t1);
+        cpu.setRegister($t2, row.t2);
+        cpu.setRegister(FCCR, row.fccr);
+        simulate(row.operator, row.operands);
+        assertRegister(0x10400004, cpu, PC);
+        assertRegisteredDelaySlot(cpu);
+        assertNoRegisteredTarget(cpu);
+        assertRegister(row.returnAddress, cpu, row.linkRegister);
+    }
+
+    // delayed branching off, a setting of MARS: no delay slot, the instruction changes the pc itself
+    @TakenBranchesAndJumps
+    void takenWithoutDelayedBranching(@AggregateWith(Row.Aggregator.class) Row row) throws Exception {
+        Globals.getSettings().setBooleanSettingNonPersistent(DELAYED_BRANCHING_ENABLED, false);
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t1, row.t1);
+        cpu.setRegister($t2, row.t2);
+        cpu.setRegister(FCCR, row.fccr);
+        simulate(row.operator, row.operands);
+        assertRegister(row.target(), cpu, PC);
+        assertNoRegisteredDelaySlot(cpu);
+        assertRegister(row.returnAddressWithoutDelayedBranching, cpu, row.linkRegister);
+    }
+
+    // delayed branching off, a setting of MARS: the program goes on with the next instruction, not in a delay slot
+    @BranchesNotTaken
+    void notTakenWithoutDelayedBranching(@AggregateWith(Row.Aggregator.class) Row row) throws Exception {
+        Globals.getSettings().setBooleanSettingNonPersistent(DELAYED_BRANCHING_ENABLED, false);
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t1, row.t1);
+        cpu.setRegister($t2, row.t2);
+        cpu.setRegister(FCCR, row.fccr);
+        simulate(row.operator, row.operands);
+        assertRegister(0x10400004, cpu, PC);
+        assertNoRegisteredDelaySlot(cpu);
+        assertRegister(row.returnAddressWithoutDelayedBranching, cpu, row.linkRegister);
+    }
+
+    // A branch or jump in a delay slot is UNPREDICTABLE in MIPS32. The next four tests are compatibility tests: MARS
+    // behaves as SPIM 8.0 with delayed branches, measured with programs that show the flow and, for a branch that is
+    // not taken after one that is not taken, with an exception handler that reads Cause and EPC.
+
+    // In the delay slot of a jump: the taken one registers the delay slot again and keeps the target of the jump,
+    // which takes effect one instruction later.
+    @TakenBranchesAndJumps
+    void takenInADelaySlotWithARegisteredTarget(@AggregateWith(Row.Aggregator.class) Row row) throws Exception {
+        cpu.setInDelaySlot(0x00400100);
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t1, row.t1);
+        cpu.setRegister($t2, row.t2);
+        cpu.setRegister(FCCR, row.fccr);
+        simulate(row.operator, row.operands);
+        assertRegister(0x10400004, cpu, PC);
+        assertRegisteredDelaySlot(cpu);
+        assertRegisteredTarget(0x00400100, cpu);
+        assertRegister(row.returnAddress, cpu, row.linkRegister);
+    }
+
+    // In the delay slot of a branch that is not taken: the taken one registers its target.
+    @TakenBranchesAndJumps
+    void takenInADelaySlotWithoutARegisteredTarget(@AggregateWith(Row.Aggregator.class) Row row) throws Exception {
+        cpu.setInDelaySlot();
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t1, row.t1);
+        cpu.setRegister($t2, row.t2);
+        cpu.setRegister(FCCR, row.fccr);
+        simulate(row.operator, row.operands);
+        assertRegister(0x10400004, cpu, PC);
+        assertRegisteredDelaySlot(cpu);
+        assertRegisteredTarget(row.target(), cpu);
+        assertRegister(row.returnAddress, cpu, row.linkRegister);
+    }
+
+    // In the delay slot of a jump: the branch registers nothing, the jump takes effect after it.
+    @BranchesNotTaken
+    void notTakenInADelaySlotWithARegisteredTarget(@AggregateWith(Row.Aggregator.class) Row row) throws Exception {
+        cpu.setInDelaySlot(0x00400100);
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t1, row.t1);
+        cpu.setRegister($t2, row.t2);
+        cpu.setRegister(FCCR, row.fccr);
+        simulate(row.operator, row.operands);
+        assertRegister(0x10400004, cpu, PC);
+        assertNoRegisteredDelaySlot(cpu);
+        assertRegisteredTarget(0x00400100, cpu);
+        assertRegister(row.returnAddress, cpu, row.linkRegister);
+    }
+
+    // In the delay slot of a branch that is not taken: the branch registers nothing, the next instruction is not in a
+    // delay slot.
+    @BranchesNotTaken
+    void notTakenInADelaySlotWithoutARegisteredTarget(@AggregateWith(Row.Aggregator.class) Row row) throws Exception {
+        cpu.setInDelaySlot();
+        cpu.setRegister(PC, 0x10400004);
+        cpu.setRegister($t1, row.t1);
+        cpu.setRegister($t2, row.t2);
+        cpu.setRegister(FCCR, row.fccr);
+        simulate(row.operator, row.operands);
+        assertRegister(0x10400004, cpu, PC);
+        assertNoRegisteredDelaySlot(cpu);
+        assertNoRegisteredTarget(cpu);
+        assertRegister(row.returnAddress, cpu, row.linkRegister);
+    }
+
+    /**
+     * A row of the tables of branches and jumps: the instruction with its inputs and the values it has to produce
+     * whatever the state of the delayed branch is. The columns: operator | operands | $t1 | $t2 | FCCR |
+     * target (empty: not taken) | link register | return address | return address without delayed branching.
+     * An empty cell is the value after @BeforeEach: $t1 and $t2 are 0xDEAD_BEEF, the instruction does not read them;
+     * FCCR is 0; the link register is $ra and the return addresses are 0xDEAD_BEEF, the instruction does not link.
+     * An empty target is none: the branch is not taken.
+     */
+    static final class Row {
+        final String operator;
+        final int[] operands;
+        final int t1;
+        final int t2;
+        final int fccr;
+        private final OptionalInt target;
+        final Cpu.Gpr linkRegister;
+        final int returnAddress;
+        final int returnAddressWithoutDelayedBranching;
+
+        private Row(ArgumentsAccessor columns) {
+            Bits.Converter bits = new Bits.Converter();
+            operator = columns.getString(0);
+            operands = (int[]) new Operands.Converter().convert(columns.getString(1), int[].class);
+            t1 = bitsOr(columns.getString(2), 0xDEAD_BEEF);
+            t2 = bitsOr(columns.getString(3), 0xDEAD_BEEF);
+            fccr = bitsOr(columns.getString(4), 0);
+            String targetColumn = columns.getString(5);
+            target = targetColumn == null ? OptionalInt.empty() : OptionalInt.of((int) bits.convert(targetColumn, int.class));
+            String linkColumn = columns.getString(6);
+            linkRegister = linkColumn == null ? $ra : Cpu.Gpr.valueOf(linkColumn);
+            returnAddress = bitsOr(columns.getString(7), 0xDEAD_BEEF);
+            returnAddressWithoutDelayedBranching = bitsOr(columns.getString(8), 0xDEAD_BEEF);
+        }
+
+        /** The bits of a cell, or the value after @BeforeEach if it is empty. */
+        private static int bitsOr(String column, int empty) {
+            return column == null ? empty : (int) new Bits.Converter().convert(column, int.class);
+        }
+
+        /** The target of a taken branch or jump. */
+        int target() {
+            return target.orElseThrow(() -> new IllegalStateException("a branch that is not taken has no target: " + operator));
+        }
+
+        static final class Aggregator implements ArgumentsAggregator {
+            @Override
+            public Object aggregateArguments(ArgumentsAccessor columns, ParameterContext context) {
+                if (columns.size() != 9)
+                    throw new IllegalArgumentException("a row has 9 columns, not " + columns.size() + ": " + columns.toList());
+                return new Row(columns);
+            }
+        }
     }
 }

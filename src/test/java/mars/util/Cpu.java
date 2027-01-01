@@ -4,10 +4,9 @@ import mars.Globals;
 import mars.mips.hardware.Coprocessor0;
 import mars.mips.hardware.Coprocessor1;
 import mars.mips.hardware.InvalidRegisterAccessException;
-import mars.mips.hardware.MemoryConfigurations;
 import mars.mips.hardware.RegisterFile;
 import mars.simulator.DelayedBranch;
-import mars.simulator.DelayedBranchState;
+import mars.simulator.DelayedBranchWrapper;
 
 import java.util.Objects;
 import java.util.OptionalInt;
@@ -142,16 +141,21 @@ public final class Cpu {
     private static final int LO_NUMBER = 34;
 
     static {
-        Globals.initialize(false);
-        // MARS starts with the memory configuration the user has saved, the tests rely on the default addresses
-        MemoryConfigurations.setCurrentConfiguration(MemoryConfigurations.getDefaultConfiguration());
+        Globals.initialize(false); // creates the settings, which MARS reads when a register changes
     }
 
+    /**
+     * A known state that no test expects by chance: the general purpose and floating point registers, hi, lo and the
+     * pc are 0xDEAD_BEEF, MARS keeps $zero at 0. Coprocessor 0, the condition codes and the delayed branch have the
+     * reset values of MARS. It does not depend on a setting or the memory configuration. MARS starts a program in
+     * another state, see MarsRunner.
+     */
     public void reset() {
-        RegisterFile.resetRegisters(); // also the pc
         Coprocessor0.resetRegisters();
         Coprocessor1.resetRegisters(); // also the condition codes
         DelayedBranch.clear();
+        fillRegisters(0xDEAD_BEEF);
+        setRegister(Special.PC, 0xDEAD_BEEF);
     }
 
     /**
@@ -243,13 +247,37 @@ public final class Cpu {
         return Coprocessor1.getConditionFlags();
     }
 
-    /** where the program continues after the delay slot, empty if the instruction has no delay slot */
-    public OptionalInt getBranchTarget() {
-        return DelayedBranchState.getTarget();
+    /** The registered target, whether its delay slot is registered or the next instruction is in it; empty if none. */
+    public OptionalInt getRegisteredTarget() {
+        return DelayedBranchWrapper.hasBranchTarget() ? OptionalInt.of(DelayedBranchWrapper.getBranchTargetAddress()) : OptionalInt.empty();
     }
 
-    /** The next instruction is in the delay slot of a jump. */
+    /** Whether the instruction registered a delay slot, with or without a target. */
+    public boolean isDelaySlotRegistered() {
+        return DelayedBranchWrapper.isRegistered();
+    }
+
+    /** The instruction registered a delay slot without a target, as a branch that is not taken does. */
+    public void registerDelaySlot() {
+        DelayedBranch.registerDelay();
+    }
+
+    /** The instruction registered a delay slot and the target, as a taken branch or jump does. */
+    public void registerDelaySlot(int registeredTarget) {
+        DelayedBranch.registerDelay();
+        DelayedBranch.registerTarget(registeredTarget);
+    }
+
+    /** The next instruction is in the delay slot of a branch that is not taken: no target is registered. */
     public void setInDelaySlot() {
-        DelayedBranchState.setInDelaySlot();
+        DelayedBranch.registerDelay();
+        DelayedBranchWrapper.trigger();
+    }
+
+    /** The next instruction is in the delay slot of a taken branch or jump, which registered the target. */
+    public void setInDelaySlot(int registeredTarget) {
+        DelayedBranch.registerDelay();
+        DelayedBranch.registerTarget(registeredTarget);
+        DelayedBranchWrapper.trigger();
     }
 }

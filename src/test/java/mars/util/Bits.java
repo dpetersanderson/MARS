@@ -22,7 +22,7 @@ public @interface Bits {
     final class Converter extends SimpleArgumentConverter {
 
         @Override
-        protected Object convert(Object source, Class<?> targetType) {
+        public Object convert(Object source, Class<?> targetType) {
             String number = (String) source;
             int radix;
             if (number.startsWith("0x"))

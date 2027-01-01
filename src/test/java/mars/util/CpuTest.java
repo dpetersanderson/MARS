@@ -4,8 +4,9 @@ import mars.mips.hardware.Coprocessor0;
 import mars.mips.hardware.Coprocessor1;
 import mars.mips.hardware.InvalidRegisterAccessException;
 import mars.mips.hardware.RegisterFile;
-import mars.simulator.DelayedBranch;
+import mars.simulator.DelayedBranchWrapper;
 import mars.simulator.Simulator;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -32,18 +33,24 @@ class CpuTest {
 
     private final Cpu cpu = new Cpu();
 
-    @Test
-    void resetClearsTheRegisters() {
-        cpu.setRegister($t0, 0xDEAD_BEEF);
+    // MARS keeps the state of the cpu in static fields: without a reset a test starts with what the last one left
+    @BeforeEach
+    void reset() {
         cpu.reset();
-        assertEquals(0, cpu.getRegister($t0));
     }
 
     @Test
-    void resetSetsThePcToTheStartOfTheTextSegment() {
+    void resetFillsTheRegisters() {
+        cpu.setRegister($t0, 5);
+        cpu.reset();
+        assertEquals(0xDEAD_BEEF, cpu.getRegister($t0));
+    }
+
+    @Test
+    void resetFillsThePc() {
         cpu.setRegister(PC, 0x00400100);
         cpu.reset();
-        assertEquals(0x00400000, cpu.getRegister(PC));
+        assertEquals(0xDEAD_BEEF, cpu.getRegister(PC));
     }
 
     @Test
@@ -54,19 +61,19 @@ class CpuTest {
     }
 
     @Test
-    void resetClearsTheFloatingPointRegisters() {
-        cpu.setRegister($f1, 0xDEAD_BEEF);
+    void resetFillsTheFloatingPointRegisters() {
+        cpu.setRegister($f1, 5);
         cpu.reset();
-        assertEquals(0, cpu.getRegister($f1));
+        assertEquals(0xDEAD_BEEF, cpu.getRegister($f1));
     }
 
     @Test
-    void resetClearsHiAndLo() {
-        cpu.setRegister(HI, 0xDEAD_BEEF);
-        cpu.setRegister(LO, 0xDEAD_BEEF);
+    void resetFillsHiAndLo() {
+        cpu.setRegister(HI, 5);
+        cpu.setRegister(LO, 5);
         cpu.reset();
-        assertEquals(0, cpu.getRegister(HI));
-        assertEquals(0, cpu.getRegister(LO));
+        assertEquals(0xDEAD_BEEF, cpu.getRegister(HI));
+        assertEquals(0xDEAD_BEEF, cpu.getRegister(LO));
     }
 
     @Test
@@ -189,29 +196,90 @@ class CpuTest {
 
     @ParameterizedTest
     @ValueSource(ints = {0x0040000c, 0}) // 0 is an address, not the absence of a target
-    void branchTargetIsRead(int target) {
-        cpu.reset();
-        DelayedBranch.register(target);
-        assertEquals(OptionalInt.of(target), cpu.getBranchTarget());
+    void registeredTargetIsRead(int target) {
+        cpu.registerDelaySlot(target);
+        assertEquals(OptionalInt.of(target), cpu.getRegisteredTarget());
+    }
+
+    // the delay slot is not registered any more but the next instruction, the target stays
+    @Test
+    void registeredTargetIsReadInTheDelaySlot() {
+        cpu.setInDelaySlot(0x0040000c);
+        assertEquals(OptionalInt.of(0x0040000c), cpu.getRegisteredTarget());
     }
 
     @Test
-    void resetClearsTheBranchTarget() {
-        DelayedBranch.register(0x0040000c);
-        cpu.reset();
-        assertEquals(OptionalInt.empty(), cpu.getBranchTarget());
+    void branchNotTakenRegistersNoTarget() {
+        cpu.registerDelaySlot();
+        assertEquals(OptionalInt.empty(), cpu.getRegisteredTarget());
     }
 
+    @Test
+    void resetClearsTheRegisteredTarget() {
+        cpu.registerDelaySlot(0x0040000c);
+        cpu.reset();
+        assertEquals(OptionalInt.empty(), cpu.getRegisteredTarget());
+    }
+
+    @Test
+    void registeredDelaySlotIsRead() {
+        cpu.registerDelaySlot();
+        assertTrue(cpu.isDelaySlotRegistered());
+    }
+
+    @Test
+    void registeredDelaySlotWithATargetIsRead() {
+        cpu.registerDelaySlot(0x0040000c);
+        assertTrue(cpu.isDelaySlotRegistered());
+    }
+
+    @Test
+    void resetClearsTheRegisteredDelaySlot() {
+        cpu.registerDelaySlot();
+        cpu.reset();
+        assertFalse(cpu.isDelaySlotRegistered());
+    }
+
+    // registered only: the next instruction is not yet in the delay slot
+    @Test
+    void registeredDelaySlotIsSet() {
+        cpu.registerDelaySlot();
+        assertTrue(DelayedBranchWrapper.isRegistered());
+        assertFalse(DelayedBranchWrapper.hasBranchTarget());
+        assertFalse(Simulator.inDelaySlot());
+    }
+
+    @Test
+    void registeredDelaySlotWithATargetIsSet() {
+        cpu.registerDelaySlot(0x0040000c);
+        assertTrue(DelayedBranchWrapper.isRegistered());
+        assertEquals(0x0040000c, DelayedBranchWrapper.getBranchTargetAddress());
+        assertFalse(Simulator.inDelaySlot());
+    }
+
+    // that no target is registered shows the test of a taken branch in this delay slot (BasicBranchExecutionTest)
     @Test
     void delaySlotIsSet() {
-        cpu.reset();
         cpu.setInDelaySlot();
+        assertTrue(Simulator.inDelaySlot());
+    }
+
+    @Test
+    void delaySlotWithARegisteredTargetIsSet() {
+        cpu.setInDelaySlot(0);
         assertTrue(Simulator.inDelaySlot());
     }
 
     @Test
     void resetLeavesTheDelaySlot() {
         cpu.setInDelaySlot();
+        cpu.reset();
+        assertFalse(Simulator.inDelaySlot());
+    }
+
+    @Test
+    void resetLeavesTheDelaySlotWithARegisteredTarget() {
+        cpu.setInDelaySlot(0);
         cpu.reset();
         assertFalse(Simulator.inDelaySlot());
     }

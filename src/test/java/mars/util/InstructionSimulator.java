@@ -1,6 +1,7 @@
 package mars.util;
 
 import mars.Globals;
+import mars.mips.hardware.MemoryConfigurations;
 import mars.ProcessingException;
 import mars.ProgramStatement;
 import mars.assembler.TokenList;
@@ -28,6 +29,8 @@ public final class InstructionSimulator {
 
     static {
         Globals.initialize(false); // creates the instruction set
+        // MARS starts with the memory configuration the user has saved, the tests rely on the default addresses
+        MemoryConfigurations.setCurrentConfiguration(MemoryConfigurations.getDefaultConfiguration());
     }
 
     private InstructionSimulator() {

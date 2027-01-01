@@ -8,6 +8,10 @@ import mars.ProcessingException;
 import mars.ProgramStatement;
 import mars.Settings;
 import mars.assembler.SourceLine;
+import mars.mips.hardware.Coprocessor0;
+import mars.mips.hardware.Coprocessor1;
+import mars.mips.hardware.MemoryConfigurations;
+import mars.mips.hardware.RegisterFile;
 import mars.simulator.Simulator;
 
 import java.util.ArrayList;
@@ -36,6 +40,8 @@ public final class MarsRunner {
 
     static {
         Globals.initialize(false); // creates the settings
+        // MARS starts with the memory configuration the user has saved, the tests rely on the default addresses
+        MemoryConfigurations.setCurrentConfiguration(MemoryConfigurations.getDefaultConfiguration());
     }
 
     private boolean delayedBranching = false;
@@ -71,6 +77,11 @@ public final class MarsRunner {
         resetSettings();
         cpu = new Cpu();
         cpu.reset();
+        // the state MARS starts a program in, as in its reset: the registers 0, $sp, $gp and the pc from the
+        // memory configuration
+        RegisterFile.resetRegisters();
+        Coprocessor1.resetRegisters();
+        Coprocessor0.resetRegisters();
         resetNeeded = false;
         if (source != null)
             assembleAgain();

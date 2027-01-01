@@ -81,7 +81,7 @@ class BasicDelaySlotExceptionTest {
     @Test
     void branchNotTakenIsRepeatedAfterTheExceptionHandler() throws Exception {
         runner.assemble("li $t1, 1\n"
-                + "bne $0, $0, target\n"
+                + "bne $t2, $0, target\n" // not taken, $t2 is 0
                 + "tne $t1, $0\n"
                 + "li $t0, 1\n"
                 + "target: addiu $t0, $t0, 2\n"
@@ -89,8 +89,9 @@ class BasicDelaySlotExceptionTest {
                 + "syscall\n"
                 + ".ktext 0x80000180\n"
                 + "li $t1, 0\n"
+                + "li $t2, 1\n" // taken when it is repeated, so the repetition is visible
                 + "eret");
         runner.run();
-        assertRegister(3, runner.cpu(), $t0);
+        assertRegister(2, runner.cpu(), $t0);
     }
 }
