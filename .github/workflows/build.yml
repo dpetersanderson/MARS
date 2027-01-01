@@ -101,4 +101,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" ./* --title "MARS $TAG" --generate-notes --verify-tag
+        # the release may exist already, for example when it was created in the GitHub UI
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "MARS $TAG" --generate-notes --verify-tag
+          gh release upload "$TAG" ./* --clobber

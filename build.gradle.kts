@@ -48,6 +48,18 @@ tasks.withType<Jar>().configureEach {
     }
 }
 
+val unversionedJar = tasks.register<Copy>("unversionedJar") {
+    description = "A jar package without its version."
+    from(tasks.jar)
+    into(layout.buildDirectory.dir("distributions"))
+    val fileName = project.name + ".jar"
+    rename { fileName }
+}
+
+tasks.assemble {
+    dependsOn(unversionedJar)
+}
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
