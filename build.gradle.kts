@@ -42,6 +42,7 @@ tasks.withType<Javadoc>().configureEach {
 tasks.withType<Jar>().configureEach {
     manifest {
         attributes["Main-Class"] = application.mainClass
+        attributes["Class-Path"] = "."
         attributes["Implementation-Title"] = project.name
         attributes["Implementation-Version"] = project.version
     }
