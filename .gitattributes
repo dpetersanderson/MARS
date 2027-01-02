@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# gradlew must keep LF line endings, otherwise it does not run in WSL or Git Bash on a Windows checkout
+/gradlew text eol=lf
