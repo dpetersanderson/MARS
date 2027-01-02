@@ -9,6 +9,15 @@
 <h4>MARS Release History</h4>
 </center>
 
+<p>Changes since Mars 4.6, for the next release:
+<ul>
+<li>Important: Exception handlers must now return with <tt>eret</tt>.  A handler that returns with a jump such as <tt>jr</tt>
+does not clear bit 1 (EXL) of the Status register $12.  While it is set, register $14 (EPC) is no longer changed by
+the next exception, as in MIPS32, so the handler would return to the wrong instruction, possibly in an endless loop.  See the Exceptions help tab.
+</li>
+</ul>
+</p>
+
 <p>Mars 4.6 was released in December 2026.  Enhancements and bug fixes include:
 <ul>
 <li>Added a Dark Mode setting (<tt>Settings -&gt; Dark Mode</tt>).
